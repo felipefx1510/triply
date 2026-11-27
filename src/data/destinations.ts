@@ -1,8 +1,6 @@
-import { ImageSourcePropType } from 'react-native';
+import { AppImageSource, Destination } from '@/types';
 
-import { Destination } from '@/types';
-
-export const LOGIN_HERO_IMAGE: ImageSourcePropType = require('../../assets/images/login-hero.jpg');
+export const LOGIN_HERO_IMAGE: AppImageSource = require('../../assets/images/login-hero.jpg');
 
 export const DESTINATIONS: Destination[] = [
   {

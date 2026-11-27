@@ -1,4 +1,6 @@
-import { ImageSourcePropType } from 'react-native';
+import { ImageProps } from 'expo-image';
+
+export type AppImageSource = ImageProps['source'];
 
 export type DestinationCategory =
   | 'praia'
@@ -21,7 +23,7 @@ export interface Destination {
   location: string;
   country: string;
   category: DestinationCategory;
-  image: ImageSourcePropType;
+  image: AppImageSource;
   rating: number;
   description: string;
   bestSeason: string;
