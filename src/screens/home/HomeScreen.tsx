@@ -1,22 +1,52 @@
 import { Feather } from '@expo/vector-icons';
-import React from 'react';
+import React, { useCallback, useMemo } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import {
   Avatar,
   Button,
+  DESTINATION_CARD_FEATURED_WIDTH,
   DestinationCard,
   NextTripCard,
   ScreenContainer,
   SearchBar,
   SectionHeader,
+  TRIP_CARD_HORIZONTAL_WIDTH,
   TripCard,
 } from '@/components';
 import { DESTINATIONS } from '@/data';
 import { useAuth, useTrips } from '@/hooks';
 import { MainTabScreenProps } from '@/navigation/types';
 import { colors, radii, shadows, spacing, typography } from '@/theme';
+import { Destination, Trip } from '@/types';
 import { getFirstName, getGreeting } from '@/utils';
+
+const HORIZONTAL_GAP = spacing.md;
+
+function HorizontalSeparator() {
+  return <View style={styles.horizontalGap} />;
+}
+
+const tripKeyExtractor = (item: Trip) => item.id;
+const destinationKeyExtractor = (item: Destination) => item.id;
+
+const getTripItemLayout = (
+  _: ArrayLike<Trip> | null | undefined,
+  index: number,
+) => ({
+  length: TRIP_CARD_HORIZONTAL_WIDTH,
+  offset: (TRIP_CARD_HORIZONTAL_WIDTH + HORIZONTAL_GAP) * index,
+  index,
+});
+
+const getDestinationItemLayout = (
+  _: ArrayLike<Destination> | null | undefined,
+  index: number,
+) => ({
+  length: DESTINATION_CARD_FEATURED_WIDTH,
+  offset: (DESTINATION_CARD_FEATURED_WIDTH + HORIZONTAL_GAP) * index,
+  index,
+});
 
 export function HomeScreen({ navigation }: MainTabScreenProps<'Home'>) {
   const { user } = useAuth();
@@ -24,10 +54,43 @@ export function HomeScreen({ navigation }: MainTabScreenProps<'Home'>) {
 
   const greeting = getGreeting();
   const firstName = getFirstName(user?.name ?? 'Viajante');
-  const featuredDestinations = DESTINATIONS.filter((item) => item.featured);
-  const secondaryTrips = nextTrip
-    ? upcomingTrips.filter((trip) => trip.id !== nextTrip.id)
-    : upcomingTrips;
+
+  const featuredDestinations = useMemo(
+    () => DESTINATIONS.filter((item) => item.featured),
+    [],
+  );
+
+  const secondaryTrips = useMemo(
+    () =>
+      nextTrip
+        ? upcomingTrips.filter((trip) => trip.id !== nextTrip.id)
+        : upcomingTrips,
+    [nextTrip, upcomingTrips],
+  );
+
+  const renderTripItem = useCallback(
+    ({ item }: { item: Trip }) => (
+      <TripCard
+        trip={item}
+        variant="horizontal"
+        onPress={() => navigation.navigate('TripDetails', { tripId: item.id })}
+      />
+    ),
+    [navigation],
+  );
+
+  const renderDestinationItem = useCallback(
+    ({ item }: { item: Destination }) => (
+      <DestinationCard
+        destination={item}
+        variant="featured"
+        onPress={() =>
+          navigation.navigate('DestinationDetails', { destinationId: item.id })
+        }
+      />
+    ),
+    [navigation],
+  );
 
   return (
     <ScreenContainer scroll contentContainerStyle={styles.content}>
@@ -113,19 +176,15 @@ export function HomeScreen({ navigation }: MainTabScreenProps<'Home'>) {
           <FlatList
             horizontal
             data={secondaryTrips}
-            keyExtractor={(item) => item.id}
+            keyExtractor={tripKeyExtractor}
+            renderItem={renderTripItem}
+            getItemLayout={getTripItemLayout}
+            initialNumToRender={4}
+            maxToRenderPerBatch={4}
+            windowSize={5}
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.horizontalList}
-            ItemSeparatorComponent={() => <View style={styles.horizontalGap} />}
-            renderItem={({ item }) => (
-              <TripCard
-                trip={item}
-                variant="horizontal"
-                onPress={() =>
-                  navigation.navigate('TripDetails', { tripId: item.id })
-                }
-              />
-            )}
+            ItemSeparatorComponent={HorizontalSeparator}
           />
         </View>
       ) : null}
@@ -142,19 +201,15 @@ export function HomeScreen({ navigation }: MainTabScreenProps<'Home'>) {
         <FlatList
           horizontal
           data={featuredDestinations}
-          keyExtractor={(item) => item.id}
+          keyExtractor={destinationKeyExtractor}
+          renderItem={renderDestinationItem}
+          getItemLayout={getDestinationItemLayout}
+          initialNumToRender={4}
+          maxToRenderPerBatch={4}
+          windowSize={5}
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.horizontalList}
-          ItemSeparatorComponent={() => <View style={styles.horizontalGap} />}
-          renderItem={({ item }) => (
-            <DestinationCard
-              destination={item}
-              variant="featured"
-              onPress={() =>
-                navigation.navigate('DestinationDetails', { destinationId: item.id })
-              }
-            />
-          )}
+          ItemSeparatorComponent={HorizontalSeparator}
         />
       </View>
     </ScreenContainer>
@@ -260,6 +315,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
   },
   horizontalGap: {
-    width: spacing.md,
+    width: HORIZONTAL_GAP,
   },
 });

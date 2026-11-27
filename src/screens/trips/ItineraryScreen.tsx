@@ -1,6 +1,7 @@
 import { Feather } from '@expo/vector-icons';
 import { zodResolver } from '@hookform/resolvers/zod';
-import React, { useState } from 'react';
+import * as Haptics from 'expo-haptics';
+import React, { useCallback, useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import {
   Alert,
@@ -9,14 +10,16 @@ import {
   Platform,
   Pressable,
   ScrollView,
+  SectionList,
+  SectionListData,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 
 import {
+  ActivityItem,
   Button,
-  DaySection,
   EmptyState,
   FormDateField,
   FormTextField,
@@ -25,6 +28,14 @@ import { useTrips } from '@/hooks';
 import { TripTopTabScreenProps } from '@/navigation/types';
 import { ActivityFormValues, activitySchema } from '@/schemas';
 import { colors, radii, spacing, typography } from '@/theme';
+import { Activity, ItineraryDay } from '@/types';
+import { formatDateShort } from '@/utils';
+
+interface ItinerarySection extends ItineraryDay {
+  data: Activity[];
+}
+
+const keyExtractor = (item: Activity) => item.id;
 
 export function ItineraryScreen({
   route,
@@ -49,6 +60,154 @@ export function ItineraryScreen({
     },
   });
 
+  const sections = useMemo<ItinerarySection[]>(
+    () =>
+      (trip?.itinerary ?? []).map((day) => ({
+        ...day,
+        data: day.activities,
+      })),
+    [trip?.itinerary],
+  );
+
+  const totalActivities = useMemo(
+    () => sections.reduce((sum, day) => sum + day.data.length, 0),
+    [sections],
+  );
+
+  const openAddModal = useCallback(
+    (dayNumber: number) => {
+      reset({
+        time: '09:00',
+        title: '',
+        location: '',
+        description: '',
+      });
+      setSelectedDayNumber(dayNumber);
+    },
+    [reset],
+  );
+
+  const closeAddModal = useCallback(() => {
+    setSelectedDayNumber(null);
+  }, []);
+
+  const onSubmitActivity = async (values: ActivityFormValues) => {
+    if (!trip || selectedDayNumber === null) {
+      return;
+    }
+
+    try {
+      await addActivity(trip.id, selectedDayNumber, {
+        time: values.time,
+        title: values.title,
+        location: values.location,
+        description: values.description,
+      });
+      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      closeAddModal();
+    } catch (error) {
+      Alert.alert(
+        'Erro ao adicionar atividade',
+        error instanceof Error ? error.message : 'Tente novamente.',
+      );
+    }
+  };
+
+  const handleRemoveActivity = useCallback(
+    (dayNumber: number, activityId: string, activityTitle: string) => {
+      if (!trip) {
+        return;
+      }
+      Alert.alert(
+        'Remover atividade',
+        `Deseja remover "${activityTitle}" do Dia ${dayNumber}?`,
+        [
+          { text: 'Cancelar', style: 'cancel' },
+          {
+            text: 'Remover',
+            style: 'destructive',
+            onPress: async () => {
+              await removeActivity(trip.id, dayNumber, activityId);
+              await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            },
+          },
+        ],
+      );
+    },
+    [removeActivity, trip],
+  );
+
+  const renderSectionHeader = useCallback(
+    ({ section }: { section: SectionListData<Activity, ItinerarySection> }) => (
+      <View style={styles.sectionHeader}>
+        <View style={styles.dayBadge}>
+          <Text style={styles.dayBadgeText}>Dia {section.dayNumber}</Text>
+        </View>
+
+        <View style={styles.sectionHeaderText}>
+          <Text style={styles.dayTitle} numberOfLines={1}>
+            {section.title}
+          </Text>
+          <Text style={styles.dayDate}>{formatDateShort(section.date)}</Text>
+        </View>
+
+        <Pressable
+          onPress={() => openAddModal(section.dayNumber)}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel={`Adicionar atividade no Dia ${section.dayNumber}`}
+          style={({ pressed }) => [styles.addPill, pressed && styles.pressed]}
+        >
+          <Feather name="plus" size={14} color={colors.primary} />
+          <Text style={styles.addPillText}>Atividade</Text>
+        </Pressable>
+      </View>
+    ),
+    [openAddModal],
+  );
+
+  const renderItem = useCallback(
+    ({
+      item,
+      index,
+      section,
+    }: {
+      item: Activity;
+      index: number;
+      section: SectionListData<Activity, ItinerarySection>;
+    }) => (
+      <ActivityItem
+        activity={item}
+        isLast={index === section.data.length - 1}
+        onRemove={() =>
+          handleRemoveActivity(section.dayNumber, item.id, item.title)
+        }
+      />
+    ),
+    [handleRemoveActivity],
+  );
+
+  const renderSectionFooter = useCallback(
+    ({ section }: { section: SectionListData<Activity, ItinerarySection> }) => {
+      if (section.data.length > 0) {
+        return <View style={styles.sectionSpacer} />;
+      }
+
+      return (
+        <Pressable
+          onPress={() => openAddModal(section.dayNumber)}
+          style={({ pressed }) => [styles.emptyDayBox, pressed && styles.pressed]}
+        >
+          <Feather name="plus-circle" size={16} color={colors.primary} />
+          <Text style={styles.emptyDayText}>
+            Nenhuma atividade neste dia. Toque para adicionar.
+          </Text>
+        </Pressable>
+      );
+    },
+    [openAddModal],
+  );
+
   if (!trip) {
     return (
       <View style={styles.notFound}>
@@ -61,92 +220,31 @@ export function ItineraryScreen({
     );
   }
 
-  const totalActivities = trip.itinerary.reduce(
-    (sum, day) => sum + day.activities.length,
-    0,
-  );
-
-  const openAddModal = (dayNumber: number) => {
-    reset({
-      time: '09:00',
-      title: '',
-      location: '',
-      description: '',
-    });
-    setSelectedDayNumber(dayNumber);
-  };
-
-  const closeAddModal = () => {
-    setSelectedDayNumber(null);
-  };
-
-  const onSubmitActivity = async (values: ActivityFormValues) => {
-    if (selectedDayNumber === null) {
-      return;
-    }
-
-    try {
-      await addActivity(trip.id, selectedDayNumber, {
-        time: values.time,
-        title: values.title,
-        location: values.location,
-        description: values.description,
-      });
-      closeAddModal();
-    } catch (error) {
-      Alert.alert(
-        'Erro ao adicionar atividade',
-        error instanceof Error ? error.message : 'Tente novamente.',
-      );
-    }
-  };
-
-  const handleRemoveActivity = (
-    dayNumber: number,
-    activityId: string,
-    activityTitle: string,
-  ) => {
-    Alert.alert(
-      'Remover atividade',
-      `Deseja remover "${activityTitle}" do Dia ${dayNumber}?`,
-      [
-        { text: 'Cancelar', style: 'cancel' },
-        {
-          text: 'Remover',
-          style: 'destructive',
-          onPress: () => {
-            removeActivity(trip.id, dayNumber, activityId);
-          },
-        },
-      ],
-    );
-  };
-
   return (
     <View style={styles.container}>
-      <ScrollView
+      <SectionList
+        sections={sections}
+        keyExtractor={keyExtractor}
+        renderSectionHeader={renderSectionHeader}
+        renderItem={renderItem}
+        renderSectionFooter={renderSectionFooter}
+        stickySectionHeadersEnabled
+        initialNumToRender={12}
+        maxToRenderPerBatch={10}
+        windowSize={7}
+        removeClippedSubviews={Platform.OS === 'android'}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
-      >
-        <View style={styles.summaryRow}>
-          <Text style={styles.summaryText}>
-            {trip.itinerary.length} {trip.itinerary.length === 1 ? 'dia' : 'dias'} •{' '}
-            {totalActivities}{' '}
-            {totalActivities === 1 ? 'atividade planejada' : 'atividades planejadas'}
-          </Text>
-        </View>
-
-        {trip.itinerary.map((day) => (
-          <DaySection
-            key={day.dayNumber}
-            day={day}
-            onAddActivity={() => openAddModal(day.dayNumber)}
-            onRemoveActivity={(activityId, activityTitle) =>
-              handleRemoveActivity(day.dayNumber, activityId, activityTitle)
-            }
-          />
-        ))}
-      </ScrollView>
+        contentContainerStyle={styles.listContent}
+        ListHeaderComponent={
+          <View style={styles.summaryRow}>
+            <Text style={styles.summaryText}>
+              {trip.itinerary.length} {trip.itinerary.length === 1 ? 'dia' : 'dias'} •{' '}
+              {totalActivities}{' '}
+              {totalActivities === 1 ? 'atividade planejada' : 'atividades planejadas'}
+            </Text>
+          </View>
+        }
+      />
 
       <Modal
         visible={selectedDayNumber !== null}
@@ -250,17 +348,81 @@ const styles = StyleSheet.create({
     flex: 1,
     padding: spacing.lg,
   },
+  listContent: {
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.xxl,
+  },
   summaryRow: {
-    marginBottom: spacing.md,
+    marginBottom: spacing.sm,
   },
   summaryText: {
     ...typography.caption,
     color: colors.textSecondary,
   },
-  scrollContent: {
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.xxl,
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm + 2,
+    paddingVertical: spacing.sm + 2,
+    backgroundColor: colors.background,
+  },
+  dayBadge: {
+    backgroundColor: colors.primary,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 6,
+    borderRadius: radii.full,
+  },
+  dayBadgeText: {
+    ...typography.caption,
+    color: colors.white,
+  },
+  sectionHeaderText: {
+    flex: 1,
+  },
+  dayTitle: {
+    ...typography.h3,
+    color: colors.text,
+  },
+  dayDate: {
+    ...typography.caption,
+    color: colors.textSecondary,
+  },
+  addPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: colors.primarySoft,
+    paddingHorizontal: spacing.sm + 4,
+    paddingVertical: 7,
+    borderRadius: radii.full,
+  },
+  addPillText: {
+    ...typography.caption,
+    color: colors.primary,
+  },
+  emptyDayBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    backgroundColor: colors.surface,
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: colors.border,
+    padding: spacing.md,
+    marginBottom: spacing.lg,
+  },
+  emptyDayText: {
+    ...typography.bodySmall,
+    color: colors.textSecondary,
+    flex: 1,
+  },
+  sectionSpacer: {
+    height: spacing.sm,
+  },
+  pressed: {
+    opacity: 0.78,
   },
   modalBackdrop: {
     flex: 1,

@@ -2,6 +2,14 @@ import { AppImageSource, Destination } from '@/types';
 
 export const LOGIN_HERO_IMAGE: AppImageSource = require('../../assets/images/login-hero.jpg');
 
+const IMG_NORONHA: AppImageSource = require('../../assets/images/destinations/fernando-de-noronha.jpg');
+const IMG_RIO: AppImageSource = require('../../assets/images/destinations/rio-de-janeiro.jpg');
+const IMG_GRAMADO: AppImageSource = require('../../assets/images/destinations/gramado.jpg');
+const IMG_SALVADOR: AppImageSource = require('../../assets/images/destinations/salvador.jpg');
+const IMG_PARIS: AppImageSource = require('../../assets/images/destinations/paris.jpg');
+const IMG_ROMA: AppImageSource = require('../../assets/images/destinations/roma.jpg');
+const IMG_TOQUIO: AppImageSource = require('../../assets/images/destinations/toquio.jpg');
+
 export const DESTINATIONS: Destination[] = [
   {
     id: 'fernando-de-noronha',
@@ -9,7 +17,7 @@ export const DESTINATIONS: Destination[] = [
     location: 'Pernambuco, Brasil',
     country: 'Brasil',
     category: 'praia',
-    image: require('../../assets/images/destinations/fernando-de-noronha.jpg'),
+    image: IMG_NORONHA,
     rating: 4.9,
     description:
       'Arquipélago paradisíaco com águas cristalinas, vida marinha preservada e algumas das praias mais premiadas do mundo.',
@@ -25,7 +33,7 @@ export const DESTINATIONS: Destination[] = [
     location: 'Rio de Janeiro, Brasil',
     country: 'Brasil',
     category: 'cidade',
-    image: require('../../assets/images/destinations/rio-de-janeiro.jpg'),
+    image: IMG_RIO,
     rating: 4.8,
     description:
       'Combinação única de montanhas, praias icônicas, música e gastronomia vibrante com vistas panorâmicas inesquecíveis.',
@@ -41,7 +49,7 @@ export const DESTINATIONS: Destination[] = [
     location: 'Rio Grande do Sul, Brasil',
     country: 'Brasil',
     category: 'montanha',
-    image: require('../../assets/images/destinations/gramado.jpg'),
+    image: IMG_GRAMADO,
     rating: 4.8,
     description:
       'Charme europeu na Serra Gaúcha, com clima ameno, ruas arborizadas por hortênsias, gastronomia acolhedora e vinícolas próximas.',
@@ -57,7 +65,7 @@ export const DESTINATIONS: Destination[] = [
     location: 'Bahia, Brasil',
     country: 'Brasil',
     category: 'cultura',
-    image: require('../../assets/images/destinations/salvador.jpg'),
+    image: IMG_SALVADOR,
     rating: 4.7,
     description:
       'Centro histórico colorido, herança afro-brasileira marcante, culinária baiana autêntica e pôr do sol na Baía de Todos-os-Santos.',
@@ -72,7 +80,7 @@ export const DESTINATIONS: Destination[] = [
     location: 'Île-de-France, França',
     country: 'França',
     category: 'internacional',
-    image: require('../../assets/images/destinations/paris.jpg'),
+    image: IMG_PARIS,
     rating: 4.9,
     description:
       'A Cidade Luz encanta com museus lendários, arquitetura clássica, cafés históricos e passeios ao entardecer às margens do Sena.',
@@ -88,7 +96,7 @@ export const DESTINATIONS: Destination[] = [
     location: 'Lácio, Itália',
     country: 'Itália',
     category: 'internacional',
-    image: require('../../assets/images/destinations/roma.jpg'),
+    image: IMG_ROMA,
     rating: 4.8,
     description:
       'Um museu a céu aberto que reúne ruínas milenares, praças encantadoras, arte renascentista e a autêntica culinária italiana.',
@@ -103,7 +111,7 @@ export const DESTINATIONS: Destination[] = [
     location: 'Kanto, Japão',
     country: 'Japão',
     category: 'internacional',
-    image: require('../../assets/images/destinations/toquio.jpg'),
+    image: IMG_TOQUIO,
     rating: 4.9,
     description:
       'Contraste fascinante entre templos centenários, bairros futuristas, gastronomia premiada e jardins serenos.',
@@ -112,6 +120,201 @@ export const DESTINATIONS: Destination[] = [
     highlights: ['Senso-ji', 'Shibuya', 'Jardins de Shinjuku'],
     coordinates: { latitude: 35.6762, longitude: 139.6503 },
     featured: true,
+  },
+  {
+    id: 'florianopolis',
+    name: 'Florianópolis',
+    location: 'Santa Catarina, Brasil',
+    country: 'Brasil',
+    category: 'praia',
+    image: IMG_NORONHA,
+    rating: 4.8,
+    description:
+      'A Ilha da Magia oferece mais de 40 praias, lagoas, trilhas costeiras, gastronomia açoriana e ótima estrutura urbana.',
+    bestSeason: 'Nov — Abr',
+    averageDailyCost: 480,
+    highlights: ['Lagoa da Conceição', 'Ilha do Campeche', 'Santo Antônio de Lisboa'],
+    coordinates: { latitude: -27.5954, longitude: -48.548 },
+  },
+  {
+    id: 'maragogi',
+    name: 'Maragogi',
+    location: 'Alagoas, Brasil',
+    country: 'Brasil',
+    category: 'praia',
+    image: IMG_NORONHA,
+    rating: 4.8,
+    description:
+      'Conhecida como o Caribe Brasileiro, famosa pelas galés de piscinas naturais na maré baixa e coqueirais extensos.',
+    bestSeason: 'Out — Mar',
+    averageDailyCost: 540,
+    highlights: ['Galés de Maragogi', 'Praia de Antunes', 'Caminho de Moisés'],
+    coordinates: { latitude: -9.0122, longitude: -35.2225 },
+  },
+  {
+    id: 'jericoacoara',
+    name: 'Jericoacoara',
+    location: 'Ceará, Brasil',
+    country: 'Brasil',
+    category: 'praia',
+    image: IMG_NORONHA,
+    rating: 4.8,
+    description:
+      'Vila de ruas de areia cercada por dunas, lagoas de água doce com redes dentro da água e ventos ideais para esportes náuticos.',
+    bestSeason: 'Jul — Dez',
+    averageDailyCost: 560,
+    highlights: ['Lagoa do Paraíso', 'Pedra Furada', 'Duna do Pôr do Sol'],
+    coordinates: { latitude: -2.7975, longitude: -40.5125 },
+  },
+  {
+    id: 'campos-do-jordao',
+    name: 'Campos do Jordão',
+    location: 'São Paulo, Brasil',
+    country: 'Brasil',
+    category: 'montanha',
+    image: IMG_GRAMADO,
+    rating: 4.7,
+    description:
+      'Refúgio de inverno na Serra da Mantiqueira com arquitetura alpina, parques de araucárias, teleférico e chocolates artesanais.',
+    bestSeason: 'Mai — Ago',
+    averageDailyCost: 520,
+    highlights: ['Vila Capivari', 'Parque Amantikir', 'Horto Florestal'],
+    coordinates: { latitude: -22.7396, longitude: -45.5913 },
+  },
+  {
+    id: 'monte-verde',
+    name: 'Monte Verde',
+    location: 'Minas Gerais, Brasil',
+    country: 'Brasil',
+    category: 'montanha',
+    image: IMG_GRAMADO,
+    rating: 4.7,
+    description:
+      'Distrito romântico nas montanhas mineiras com trilhas de mirantes, chalés com lareira e culinária de inverno.',
+    bestSeason: 'Abr — Set',
+    averageDailyCost: 460,
+    highlights: ['Pedra Redonda', 'Avenida Monte Verde', 'Trilha do Platô'],
+    coordinates: { latitude: -22.8628, longitude: -46.0358 },
+  },
+  {
+    id: 'chapada-diamantina',
+    name: 'Chapada Diamantina',
+    location: 'Bahia, Brasil',
+    country: 'Brasil',
+    category: 'montanha',
+    image: IMG_GRAMADO,
+    rating: 4.9,
+    description:
+      'Santuário de ecoturismo com cachoeiras gigantes, grutas de água azul-turquesa e mesas de arenito imponentes.',
+    bestSeason: 'Mai — Out',
+    averageDailyCost: 410,
+    highlights: ['Morro do Pai Inácio', 'Cachoeira da Fumaça', 'Poço Azul'],
+    coordinates: { latitude: -12.5625, longitude: -41.3911 },
+  },
+  {
+    id: 'sao-paulo',
+    name: 'São Paulo',
+    location: 'São Paulo, Brasil',
+    country: 'Brasil',
+    category: 'cidade',
+    image: IMG_RIO,
+    rating: 4.7,
+    description:
+      'Capital cosmopolita com cena gastronômica mundial, museus de referência, parques urbanos e programação cultural intensa.',
+    bestSeason: 'Mar — Nov',
+    averageDailyCost: 490,
+    highlights: ['Avenida Paulista & MASP', 'Parque Ibirapuera', 'Bairro da Liberdade'],
+    coordinates: { latitude: -23.5505, longitude: -46.6333 },
+  },
+  {
+    id: 'curitiba',
+    name: 'Curitiba',
+    location: 'Paraná, Brasil',
+    country: 'Brasil',
+    category: 'cidade',
+    image: IMG_RIO,
+    rating: 4.7,
+    description:
+      'Cidade modelo em áreas verdes, parques cinematográficos, cafés especiais e passeio de trem pela Serra do Mar.',
+    bestSeason: 'Mar — Nov',
+    averageDailyCost: 390,
+    highlights: ['Jardim Botânico', 'Ópera de Arame', 'Museu Oscar Niemeyer'],
+    coordinates: { latitude: -25.4284, longitude: -49.2733 },
+  },
+  {
+    id: 'ouro-preto',
+    name: 'Ouro Preto',
+    location: 'Minas Gerais, Brasil',
+    country: 'Brasil',
+    category: 'cultura',
+    image: IMG_SALVADOR,
+    rating: 4.8,
+    description:
+      'Patrimônio Mundial da UNESCO repleto de igrejas barrocas, ladeiras de pedra, ateliês de pedra-sabão e culinária mineira.',
+    bestSeason: 'Abr — Set',
+    averageDailyCost: 370,
+    highlights: ['Praça Tiradentes', 'Igreja São Francisco de Assis', 'Mina da Passagem'],
+    coordinates: { latitude: -20.3856, longitude: -43.5036 },
+  },
+  {
+    id: 'recife-olinda',
+    name: 'Recife e Olinda',
+    location: 'Pernambuco, Brasil',
+    country: 'Brasil',
+    category: 'cultura',
+    image: IMG_SALVADOR,
+    rating: 4.7,
+    description:
+      'Mistura vibrante de pontes históricas, casarões coloniais, frevo, museus interativos e praias de águas mornas.',
+    bestSeason: 'Set — Fev',
+    averageDailyCost: 420,
+    highlights: ['Recife Antigo', 'Alto da Sé em Olinda', 'Instituto Ricardo Brennand'],
+    coordinates: { latitude: -8.0476, longitude: -34.877 },
+  },
+  {
+    id: 'paraty',
+    name: 'Paraty',
+    location: 'Rio de Janeiro, Brasil',
+    country: 'Brasil',
+    category: 'cultura',
+    image: IMG_SALVADOR,
+    rating: 4.8,
+    description:
+      'Centro histórico preservado entre a Mata Atlântica e o mar, com passeios de escuna, cachoeiras e festivais literários.',
+    bestSeason: 'Abr — Out',
+    averageDailyCost: 490,
+    highlights: ['Centro Histórico', 'Saco do Mamanguá', 'Praia do Sono'],
+    coordinates: { latitude: -23.2178, longitude: -44.7131 },
+  },
+  {
+    id: 'lisboa',
+    name: 'Lisboa',
+    location: 'Lisboa, Portugal',
+    country: 'Portugal',
+    category: 'internacional',
+    image: IMG_PARIS,
+    rating: 4.9,
+    description:
+      'Colinas com miradouros ensolarados, bondinhos amarelos, azulejos históricos, fado e gastronomia de excelência.',
+    bestSeason: 'Abr — Out',
+    averageDailyCost: 840,
+    highlights: ['Alfama e Castelo', 'Torre de Belém', 'Bate-volta a Sintra'],
+    coordinates: { latitude: 38.7223, longitude: -9.1393 },
+  },
+  {
+    id: 'buenos-aires',
+    name: 'Buenos Aires',
+    location: 'Buenos Aires, Argentina',
+    country: 'Argentina',
+    category: 'internacional',
+    image: IMG_ROMA,
+    rating: 4.8,
+    description:
+      'Avenidas arborizadas, arquitetura europeia, livrarias icônicas, parrillas tradicionais e noites de tango.',
+    bestSeason: 'Mar — Mai',
+    averageDailyCost: 620,
+    highlights: ['Palermo', 'El Ateneo Grand Splendid', 'Caminito e Puerto Madero'],
+    coordinates: { latitude: -34.6037, longitude: -58.3816 },
   },
 ];
 

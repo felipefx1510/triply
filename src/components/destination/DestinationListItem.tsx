@@ -1,10 +1,12 @@
 import { Feather } from '@expo/vector-icons';
 import { Image } from 'expo-image';
-import React from 'react';
+import React, { memo } from 'react';
 import { Pressable, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
 
 import { colors, radii, shadows, spacing, typography } from '@/theme';
 import { Destination } from '@/types';
+
+export const DESTINATION_LIST_ITEM_HEIGHT = 78;
 
 export interface DestinationListItemProps {
   destination: Destination;
@@ -12,7 +14,7 @@ export interface DestinationListItemProps {
   style?: StyleProp<ViewStyle>;
 }
 
-export function DestinationListItem({
+export const DestinationListItem = memo(function DestinationListItem({
   destination,
   onPress,
   style,
@@ -50,14 +52,15 @@ export function DestinationListItem({
       </View>
     </Pressable>
   );
-}
+});
 
 const styles = StyleSheet.create({
   container: {
+    height: DESTINATION_LIST_ITEM_HEIGHT,
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: colors.surface,
-    padding: spacing.sm + 2,
+    paddingHorizontal: spacing.sm + 2,
     borderRadius: radii.lg,
     borderWidth: 1,
     borderColor: colors.border,

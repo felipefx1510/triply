@@ -1,6 +1,6 @@
 import { Feather } from '@expo/vector-icons';
 import { Image } from 'expo-image';
-import React, { useState } from 'react';
+import React, { memo, useCallback, useState } from 'react';
 import { Control, Controller, FieldPath, FieldValues } from 'react-hook-form';
 import {
   FlatList,
@@ -15,6 +15,9 @@ import {
 
 import { colors, radii, spacing, typography } from '@/theme';
 import { AppImageSource } from '@/types';
+
+const OPTION_ROW_HEIGHT = 70;
+const OPTION_SEPARATOR_HEIGHT = spacing.sm;
 
 export interface SelectOption {
   value: string;
@@ -33,6 +36,67 @@ export interface FormSelectFieldProps<T extends FieldValues> {
   containerStyle?: StyleProp<ViewStyle>;
 }
 
+function OptionSeparator() {
+  return <View style={styles.separator} />;
+}
+
+interface SelectOptionRowProps {
+  item: SelectOption;
+  isSelected: boolean;
+  onSelect: (value: string) => void;
+}
+
+const SelectOptionRow = memo(function SelectOptionRow({
+  item,
+  isSelected,
+  onSelect,
+}: SelectOptionRowProps) {
+  return (
+    <Pressable
+      onPress={() => onSelect(item.value)}
+      style={({ pressed }) => [
+        styles.optionRow,
+        isSelected && styles.optionRowSelected,
+        pressed && styles.pressed,
+      ]}
+    >
+      {item.image ? (
+        <Image
+          source={item.image}
+          style={styles.optionThumb}
+          contentFit="cover"
+        />
+      ) : null}
+      <View style={styles.optionTextGroup}>
+        <Text style={styles.optionLabel} numberOfLines={1}>
+          {item.label}
+        </Text>
+        {item.subtitle ? (
+          <Text style={styles.optionSubtitle} numberOfLines={1}>
+            {item.subtitle}
+          </Text>
+        ) : null}
+      </View>
+      {isSelected ? (
+        <View style={styles.checkBadge}>
+          <Feather name="check" size={14} color={colors.white} />
+        </View>
+      ) : null}
+    </Pressable>
+  );
+});
+
+const keyExtractor = (item: SelectOption) => item.value;
+
+const getOptionItemLayout = (
+  _: ArrayLike<SelectOption> | null | undefined,
+  index: number,
+) => ({
+  length: OPTION_ROW_HEIGHT,
+  offset: (OPTION_ROW_HEIGHT + OPTION_SEPARATOR_HEIGHT) * index,
+  index,
+});
+
 export function FormSelectField<T extends FieldValues>({
   control,
   name,
@@ -44,12 +108,21 @@ export function FormSelectField<T extends FieldValues>({
 }: FormSelectFieldProps<T>) {
   const [isOpen, setIsOpen] = useState(false);
 
+  const handleClose = useCallback(() => {
+    setIsOpen(false);
+  }, []);
+
   return (
     <Controller
       control={control}
       name={name}
       render={({ field: { onChange, value }, fieldState: { error } }) => {
         const selectedOption = options.find((option) => option.value === value);
+
+        const handleSelect = (nextValue: string) => {
+          onChange(nextValue);
+          setIsOpen(false);
+        };
 
         return (
           <View style={[styles.container, containerStyle]}>
@@ -106,10 +179,10 @@ export function FormSelectField<T extends FieldValues>({
               visible={isOpen}
               transparent
               animationType="slide"
-              onRequestClose={() => setIsOpen(false)}
+              onRequestClose={handleClose}
             >
               <View style={styles.modalBackdrop}>
-                <Pressable style={StyleSheet.absoluteFill} onPress={() => setIsOpen(false)} />
+                <Pressable style={StyleSheet.absoluteFill} onPress={handleClose} />
 
                 <View style={styles.modalSheet}>
                   <View style={styles.sheetHandle} />
@@ -117,7 +190,7 @@ export function FormSelectField<T extends FieldValues>({
                   <View style={styles.sheetHeader}>
                     <Text style={styles.sheetTitle}>{modalTitle ?? label}</Text>
                     <Pressable
-                      onPress={() => setIsOpen(false)}
+                      onPress={handleClose}
                       hitSlop={10}
                       style={styles.closeButton}
                     >
@@ -127,44 +200,20 @@ export function FormSelectField<T extends FieldValues>({
 
                   <FlatList
                     data={options}
-                    keyExtractor={(item) => item.value}
+                    keyExtractor={keyExtractor}
+                    getItemLayout={getOptionItemLayout}
+                    initialNumToRender={10}
+                    maxToRenderPerBatch={10}
+                    windowSize={7}
                     showsVerticalScrollIndicator={false}
-                    ItemSeparatorComponent={() => <View style={styles.separator} />}
-                    renderItem={({ item }) => {
-                      const isSelected = item.value === value;
-                      return (
-                        <Pressable
-                          onPress={() => {
-                            onChange(item.value);
-                            setIsOpen(false);
-                          }}
-                          style={({ pressed }) => [
-                            styles.optionRow,
-                            isSelected && styles.optionRowSelected,
-                            pressed && styles.pressed,
-                          ]}
-                        >
-                          {item.image ? (
-                            <Image
-                              source={item.image}
-                              style={styles.optionThumb}
-                              contentFit="cover"
-                            />
-                          ) : null}
-                          <View style={styles.optionTextGroup}>
-                            <Text style={styles.optionLabel}>{item.label}</Text>
-                            {item.subtitle ? (
-                              <Text style={styles.optionSubtitle}>{item.subtitle}</Text>
-                            ) : null}
-                          </View>
-                          {isSelected ? (
-                            <View style={styles.checkBadge}>
-                              <Feather name="check" size={14} color={colors.white} />
-                            </View>
-                          ) : null}
-                        </Pressable>
-                      );
-                    }}
+                    ItemSeparatorComponent={OptionSeparator}
+                    renderItem={({ item }) => (
+                      <SelectOptionRow
+                        item={item}
+                        isSelected={item.value === value}
+                        onSelect={handleSelect}
+                      />
+                    )}
                   />
                 </View>
               </View>
@@ -275,12 +324,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   separator: {
-    height: spacing.sm,
+    height: OPTION_SEPARATOR_HEIGHT,
   },
   optionRow: {
+    height: OPTION_ROW_HEIGHT,
     flexDirection: 'row',
     alignItems: 'center',
-    padding: spacing.sm + 2,
+    paddingHorizontal: spacing.sm + 2,
     borderRadius: radii.lg,
     borderWidth: 1,
     borderColor: colors.border,

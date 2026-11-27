@@ -1,6 +1,6 @@
 import { createMaterialTopTabNavigator } from '@react-navigation/material-top-tabs';
 import React, { useCallback } from 'react';
-import { FlatList, StyleSheet, View } from 'react-native';
+import { FlatList, Platform, StyleSheet, View } from 'react-native';
 
 import { EmptyState, TripCard } from '@/components';
 import { useTrips } from '@/hooks';
@@ -10,6 +10,8 @@ import { Trip } from '@/types';
 import { MyTripsTopTabParamList, MyTripsTopTabScreenProps } from './types';
 
 const TopTab = createMaterialTopTabNavigator<MyTripsTopTabParamList>();
+
+const keyExtractor = (item: Trip) => item.id;
 
 function TripSeparator() {
   return <View style={styles.separator} />;
@@ -41,7 +43,11 @@ function UpcomingTripsTab({
   return (
     <FlatList
       data={upcomingTrips}
-      keyExtractor={(item) => item.id}
+      keyExtractor={keyExtractor}
+      initialNumToRender={6}
+      maxToRenderPerBatch={6}
+      windowSize={7}
+      removeClippedSubviews={Platform.OS === 'android'}
       showsVerticalScrollIndicator={false}
       refreshing={isLoading}
       onRefresh={refreshTrips}
@@ -85,7 +91,11 @@ function PastTripsTab({ navigation }: MyTripsTopTabScreenProps<'PastTrips'>) {
   return (
     <FlatList
       data={pastTrips}
-      keyExtractor={(item) => item.id}
+      keyExtractor={keyExtractor}
+      initialNumToRender={6}
+      maxToRenderPerBatch={6}
+      windowSize={7}
+      removeClippedSubviews={Platform.OS === 'android'}
       showsVerticalScrollIndicator={false}
       refreshing={isLoading}
       onRefresh={refreshTrips}

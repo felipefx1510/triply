@@ -1,5 +1,5 @@
 import { Feather } from '@expo/vector-icons';
-import React from 'react';
+import React, { memo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { colors, radii, shadows, spacing, typography } from '@/theme';
@@ -11,7 +11,11 @@ export interface ActivityItemProps {
   onRemove?: () => void;
 }
 
-export function ActivityItem({ activity, isLast = false, onRemove }: ActivityItemProps) {
+export const ActivityItem = memo(function ActivityItem({
+  activity,
+  isLast = false,
+  onRemove,
+}: ActivityItemProps) {
   return (
     <View style={styles.row}>
       <View style={styles.timelineCol}>
@@ -49,7 +53,7 @@ export function ActivityItem({ activity, isLast = false, onRemove }: ActivityIte
       </View>
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   row: {

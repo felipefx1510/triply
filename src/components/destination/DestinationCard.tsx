@@ -1,12 +1,14 @@
 import { Feather } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import React from 'react';
+import React, { memo } from 'react';
 import { Pressable, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
 
 import { colors, radii, shadows, spacing, typography } from '@/theme';
 import { Destination } from '@/types';
 import { formatCurrencyCompact } from '@/utils';
+
+export const DESTINATION_CARD_FEATURED_WIDTH = 215;
 
 export interface DestinationCardProps {
   destination: Destination;
@@ -23,7 +25,7 @@ const CATEGORY_LABELS: Record<Destination['category'], string> = {
   internacional: 'Internacional',
 };
 
-export function DestinationCard({
+export const DestinationCard = memo(function DestinationCard({
   destination,
   onPress,
   variant = 'full',
@@ -113,7 +115,7 @@ export function DestinationCard({
             </View>
           </View>
           <View style={styles.planTag}>
-            <Text style={styles.planTagText}>Planejar</Text>
+            <Text style={styles.planTagText}>Detalhes</Text>
             <Feather name="arrow-up-right" size={13} color={colors.primary} />
           </View>
         </View>
@@ -137,7 +139,7 @@ export function DestinationCard({
       </View>
     </Pressable>
   );
-}
+});
 
 const styles = StyleSheet.create({
   pressed: {
@@ -145,7 +147,7 @@ const styles = StyleSheet.create({
     transform: [{ scale: 0.99 }],
   },
   featuredCard: {
-    width: 215,
+    width: DESTINATION_CARD_FEATURED_WIDTH,
     height: 250,
     borderRadius: radii.xl,
     overflow: 'hidden',

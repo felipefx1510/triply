@@ -1,6 +1,6 @@
 import { Feather } from '@expo/vector-icons';
 import { Image } from 'expo-image';
-import React from 'react';
+import React, { memo } from 'react';
 import { Pressable, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
 
 import { getDestinationById, LOGIN_HERO_IMAGE } from '@/data';
@@ -13,6 +13,8 @@ import {
   getTripDurationDays,
 } from '@/utils';
 
+export const TRIP_CARD_HORIZONTAL_WIDTH = 245;
+
 export interface TripCardProps {
   trip: Trip;
   onPress: () => void;
@@ -20,7 +22,7 @@ export interface TripCardProps {
   style?: StyleProp<ViewStyle>;
 }
 
-export function TripCard({
+export const TripCard = memo(function TripCard({
   trip,
   onPress,
   variant = 'vertical',
@@ -134,7 +136,7 @@ export function TripCard({
       </View>
     </Pressable>
   );
-}
+});
 
 const styles = StyleSheet.create({
   pressed: {
@@ -146,7 +148,7 @@ const styles = StyleSheet.create({
     height: '100%',
   },
   horizontalCard: {
-    width: 245,
+    width: TRIP_CARD_HORIZONTAL_WIDTH,
     backgroundColor: colors.surface,
     borderRadius: radii.xl,
     overflow: 'hidden',
