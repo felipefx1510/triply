@@ -3,17 +3,19 @@ import * as Haptics from 'expo-haptics';
 import React, { useEffect, useState } from 'react';
 import {
   Alert,
+  Linking,
   Pressable,
   StyleSheet,
   Switch,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 
 import { Button, Card, ScreenContainer } from '@/components';
 import { useLocation, useNetworkStatus, useTrips } from '@/hooks';
 import { AppStackScreenProps } from '@/navigation/types';
-import { notificationService, settingsService } from '@/services';
+import { apiClient, notificationService, settingsService } from '@/services';
 import { colors, radii, spacing, typography } from '@/theme';
 
 function InfoRow({ label, value }: { label: string; value: string }) {
@@ -28,16 +30,53 @@ function InfoRow({ label, value }: { label: string; value: string }) {
 export function SettingsScreen({ navigation }: AppStackScreenProps<'Settings'>) {
   const network = useNetworkStatus();
   const location = useLocation(false);
-  const { resetTripsToSeed } = useTrips();
+  const { resetTripsToSeed, refreshTrips } = useTrips();
 
   const [remindersEnabled, setRemindersEnabled] = useState(true);
   const [isTestingNotification, setIsTestingNotification] = useState(false);
+  const [apiBaseUrl, setApiBaseUrl] = useState('');
+  const [apiStatus, setApiStatus] = useState<'idle' | 'online' | 'error'>('idle');
+  const [apiStatusMessage, setApiStatusMessage] = useState<string | null>(null);
+  const [isTestingApi, setIsTestingApi] = useState(false);
 
   useEffect(() => {
     settingsService.getSettings().then((settings) => {
       setRemindersEnabled(settings.remindersEnabled);
+      setApiBaseUrl(settings.apiBaseUrl);
     });
   }, []);
+
+  const handleSaveAndTestApi = async () => {
+    const trimmed = apiBaseUrl.trim();
+    await settingsService.updateSettings({ apiBaseUrl: trimmed });
+
+    if (!trimmed) {
+      setApiStatus('idle');
+      setApiStatusMessage('Modo 100% local ativado (AsyncStorage).');
+      await Haptics.selectionAsync();
+      return;
+    }
+
+    setIsTestingApi(true);
+    setApiStatusMessage(null);
+    try {
+      const health = await apiClient.checkHealth(trimmed);
+      setApiStatus('online');
+      setApiStatusMessage(`Conectado a ${health.service} v${health.version}`);
+      await refreshTrips();
+      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    } catch (error) {
+      setApiStatus('error');
+      setApiStatusMessage(
+        error instanceof Error
+          ? error.message
+          : 'Servidor inacessível. O app continuará funcionando offline.',
+      );
+      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+    } finally {
+      setIsTestingApi(false);
+    }
+  };
 
   const handleToggleReminders = async (enabled: boolean) => {
     setRemindersEnabled(enabled);
@@ -201,7 +240,24 @@ export function SettingsScreen({ navigation }: AppStackScreenProps<'Settings'>) 
           variant="secondary"
           size="sm"
           leftIcon="navigation"
-          onPress={location.requestLocation}
+          onPress={async () => {
+            const result = await location.requestLocation();
+            if (!result && !location.canAskAgain) {
+              Alert.alert(
+                'Permissão de GPS',
+                'A permissão de localização foi negada. Abra as configurações do aparelho para ativar.',
+                [
+                  { text: 'Cancelar', style: 'cancel' },
+                  {
+                    text: 'Abrir configurações',
+                    onPress: () => {
+                      Linking.openSettings().catch(() => {});
+                    },
+                  },
+                ],
+              );
+            }
+          }}
           loading={location.isLoading}
           fullWidth
         />
@@ -236,6 +292,74 @@ export function SettingsScreen({ navigation }: AppStackScreenProps<'Settings'>) 
           leftIcon="send"
           onPress={handleTestNotification}
           loading={isTestingNotification}
+          fullWidth
+        />
+      </Card>
+
+      <Card style={styles.card}>
+        <View style={styles.cardHeader}>
+          <View style={styles.cardTitleRow}>
+            <View style={styles.iconCircle}>
+              <Feather name="server" size={18} color={colors.primary} />
+            </View>
+            <View style={styles.flexOne}>
+              <Text style={styles.cardTitle}>Servidor Back-end (REST)</Text>
+              <Text style={styles.cardSubtitle}>
+                Opcional — sincroniza viagens com fallback offline
+              </Text>
+            </View>
+          </View>
+
+          {apiStatus !== 'idle' ? (
+            <View
+              style={[
+                styles.statusPill,
+                apiStatus === 'online' ? styles.statusOnline : styles.statusOffline,
+              ]}
+            >
+              <Text
+                style={[
+                  styles.statusText,
+                  apiStatus === 'online'
+                    ? styles.statusTextOnline
+                    : styles.statusTextOffline,
+                ]}
+              >
+                {apiStatus === 'online' ? 'Conectado' : 'Offline'}
+              </Text>
+            </View>
+          ) : null}
+        </View>
+
+        <TextInput
+          value={apiBaseUrl}
+          onChangeText={setApiBaseUrl}
+          placeholder="Ex.: http://192.168.0.10:3333"
+          placeholderTextColor={colors.textSecondary}
+          autoCapitalize="none"
+          autoCorrect={false}
+          keyboardType="url"
+          style={styles.urlInput}
+        />
+
+        {apiStatusMessage ? (
+          <Text
+            style={[
+              styles.apiMessage,
+              apiStatus === 'error' && styles.apiMessageError,
+            ]}
+          >
+            {apiStatusMessage}
+          </Text>
+        ) : null}
+
+        <Button
+          title={apiBaseUrl.trim() ? 'Salvar e testar conexão' : 'Usar modo local'}
+          variant="secondary"
+          size="sm"
+          leftIcon="cloud"
+          onPress={handleSaveAndTestApi}
+          loading={isTestingApi}
           fullWidth
         />
       </Card>
@@ -378,6 +502,23 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: spacing.md,
+  },
+  urlInput: {
+    height: 46,
+    borderRadius: radii.md,
+    borderWidth: 1.5,
+    borderColor: colors.border,
+    backgroundColor: colors.background,
+    paddingHorizontal: spacing.md,
+    ...typography.bodySmall,
+    color: colors.text,
+  },
+  apiMessage: {
+    ...typography.caption,
+    color: colors.success,
+  },
+  apiMessageError: {
+    color: colors.danger,
   },
   version: {
     ...typography.caption,

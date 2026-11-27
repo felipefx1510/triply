@@ -8,6 +8,7 @@ import {
 } from '@/types';
 import { generateId } from '@/utils';
 
+import { apiClient } from './apiClient';
 import { storage, STORAGE_KEYS } from './storage';
 
 function toAuthUser(user: User): AuthUser {
@@ -17,6 +18,15 @@ function toAuthUser(user: User): AuthUser {
 
 function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
+}
+
+function isHttpBusinessError(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'status' in error &&
+    typeof (error as { status?: number }).status === 'number'
+  );
 }
 
 async function getStoredUsers(): Promise<User[]> {
@@ -40,9 +50,28 @@ export const authService = {
   },
 
   async login(credentials: LoginCredentials): Promise<AuthUser> {
-    const users = await getStoredUsers();
     const normalizedEmail = normalizeEmail(credentials.email);
 
+    try {
+      const remote = await apiClient.request<{ user: AuthUser }>('/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({
+          email: normalizedEmail,
+          password: credentials.password,
+        }),
+      });
+      if (remote?.user) {
+        await storage.setItem(STORAGE_KEYS.SESSION, remote.user);
+        return remote.user;
+      }
+    } catch (error) {
+      if (isHttpBusinessError(error)) {
+        throw error;
+      }
+      // Fallback automático para autenticação offline caso servidor esteja indisponível
+    }
+
+    const users = await getStoredUsers();
     const found = users.find(
       (user) =>
         normalizeEmail(user.email) === normalizedEmail &&
@@ -59,9 +88,30 @@ export const authService = {
   },
 
   async register(data: RegisterData): Promise<AuthUser> {
+    const normalizedEmail = normalizeEmail(data.email);
+
+    try {
+      const remote = await apiClient.request<{ user: AuthUser }>('/auth/register', {
+        method: 'POST',
+        body: JSON.stringify({
+          name: data.name.trim(),
+          email: normalizedEmail,
+          password: data.password,
+        }),
+      });
+      if (remote?.user) {
+        await storage.setItem(STORAGE_KEYS.SESSION, remote.user);
+        return remote.user;
+      }
+    } catch (error) {
+      if (isHttpBusinessError(error)) {
+        throw error;
+      }
+      // Fallback offline
+    }
+
     return storage.runExclusive(async () => {
       const users = await getStoredUsers();
-      const normalizedEmail = normalizeEmail(data.email);
 
       const emailAlreadyExists = users.some(
         (user) => normalizeEmail(user.email) === normalizedEmail,
@@ -90,8 +140,32 @@ export const authService = {
 
   updateProfile(userId: string, input: UpdateProfileInput): Promise<AuthUser> {
     return storage.runExclusive(async () => {
-      const users = await getStoredUsers();
       const normalizedEmail = normalizeEmail(input.email);
+
+      try {
+        const remote = await apiClient.request<{ user: AuthUser }>(
+          `/users/${encodeURIComponent(userId)}`,
+          {
+            method: 'PUT',
+            body: JSON.stringify({
+              name: input.name.trim(),
+              email: normalizedEmail,
+              avatarUrl: input.avatarUrl,
+            }),
+          },
+        );
+        if (remote?.user) {
+          await storage.setItem(STORAGE_KEYS.SESSION, remote.user);
+          return remote.user;
+        }
+      } catch (error) {
+        if (isHttpBusinessError(error)) {
+          throw error;
+        }
+        // Fallback offline
+      }
+
+      const users = await getStoredUsers();
 
       const emailTaken = users.some(
         (user) =>

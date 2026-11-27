@@ -13,6 +13,7 @@ import {
 } from '@/types';
 import { generateId, generateItineraryDays, sortActivitiesByTime } from '@/utils';
 
+import { apiClient } from './apiClient';
 import { storage, STORAGE_KEYS } from './storage';
 
 function normalizeTrip(trip: Trip): Trip {
@@ -64,12 +65,37 @@ async function mutateUserTrip(
     }
 
     await storage.setItem(STORAGE_KEYS.TRIPS, updatedTrips);
+
+    apiClient
+      .request(`/trips/${encodeURIComponent(tripId)}`, {
+        method: 'PUT',
+        body: JSON.stringify(updatedTrip),
+      })
+      .catch(() => {});
+
     return updatedTrip;
   });
 }
 
 export const tripService = {
   async getTripsByUser(userId: string): Promise<Trip[]> {
+    try {
+      const remote = await apiClient.request<{ trips: Trip[] }>(
+        `/trips?userId=${encodeURIComponent(userId)}`,
+        { method: 'GET' },
+      );
+      if (remote?.trips) {
+        const normalizedRemote = remote.trips
+          .map(normalizeTrip)
+          .sort((a, b) => a.startDate.localeCompare(b.startDate));
+        await storage.setItem(STORAGE_KEYS.TRIPS, normalizedRemote);
+        await storage.setItem(STORAGE_KEYS.TRIPS_SEEDED, true);
+        return normalizedRemote;
+      }
+    } catch {
+      // Fallback transparente para AsyncStorage (modo offline)
+    }
+
     const allTrips = await getAllStoredTrips();
     return allTrips
       .filter((trip) => trip.userId === userId)
@@ -99,6 +125,14 @@ export const tripService = {
 
       const updatedTrips = [...allTrips, newTrip];
       await storage.setItem(STORAGE_KEYS.TRIPS, updatedTrips);
+
+      apiClient
+        .request('/trips', {
+          method: 'POST',
+          body: JSON.stringify(newTrip),
+        })
+        .catch(() => {});
+
       return newTrip;
     });
   },
@@ -145,6 +179,11 @@ export const tripService = {
         (trip) => !(trip.id === tripId && trip.userId === userId),
       );
       await storage.setItem(STORAGE_KEYS.TRIPS, updatedTrips);
+      apiClient
+        .request(`/trips/${encodeURIComponent(tripId)}`, {
+          method: 'DELETE',
+        })
+        .catch(() => {});
     });
   },
 
