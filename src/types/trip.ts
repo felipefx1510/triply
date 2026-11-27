@@ -15,6 +15,54 @@ export interface ItineraryDay {
   activities: Activity[];
 }
 
+export type ExpenseCategory =
+  | 'hospedagem'
+  | 'transporte'
+  | 'alimentacao'
+  | 'passeios'
+  | 'compras'
+  | 'outros';
+
+export interface Expense {
+  id: string;
+  description: string;
+  amount: number;
+  category: ExpenseCategory;
+  date: string;
+}
+
+export type CreateExpenseInput = Omit<Expense, 'id'>;
+
+export interface ChecklistItem {
+  id: string;
+  label: string;
+  checked: boolean;
+  category?: string;
+}
+
+export interface CreateChecklistItemInput {
+  label: string;
+  checked?: boolean;
+  category?: string;
+}
+
+export interface TripPhoto {
+  id: string;
+  uri: string;
+  createdAt: string;
+  latitude?: number;
+  longitude?: number;
+  caption?: string;
+}
+
+export interface CreateTripPhotoInput {
+  uri: string;
+  createdAt?: string;
+  latitude?: number;
+  longitude?: number;
+  caption?: string;
+}
+
 export interface Trip {
   id: string;
   userId: string;
@@ -26,6 +74,10 @@ export interface Trip {
   budget: number;
   description?: string;
   itinerary: ItineraryDay[];
+  expenses: Expense[];
+  checklist: ChecklistItem[];
+  photos: TripPhoto[];
+  notificationId?: string;
   createdAt: string;
 }
 
@@ -38,3 +90,5 @@ export interface CreateTripInput {
   budget: number;
   description?: string;
 }
+
+export type UpdateTripInput = Partial<CreateTripInput>;

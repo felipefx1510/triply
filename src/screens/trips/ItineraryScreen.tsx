@@ -20,17 +20,15 @@ import {
   EmptyState,
   FormDateField,
   FormTextField,
-  ScreenContainer,
 } from '@/components';
 import { useTrips } from '@/hooks';
-import { AppStackScreenProps } from '@/navigation/types';
+import { TripTopTabScreenProps } from '@/navigation/types';
 import { ActivityFormValues, activitySchema } from '@/schemas';
 import { colors, radii, spacing, typography } from '@/theme';
 
 export function ItineraryScreen({
-  navigation,
   route,
-}: AppStackScreenProps<'Itinerary'>) {
+}: TripTopTabScreenProps<'ItineraryTab'>) {
   const { getTripById, addActivity, removeActivity } = useTrips();
   const trip = getTripById(route.params.tripId);
 
@@ -53,16 +51,13 @@ export function ItineraryScreen({
 
   if (!trip) {
     return (
-      <ScreenContainer padded edges={['top', 'bottom']}>
+      <View style={styles.notFound}>
         <EmptyState
           icon="alert-circle"
           title="Roteiro indisponível"
           description="Não foi possível encontrar os dados desta viagem."
-          actionLabel="Voltar"
-          onActionPress={() => navigation.goBack()}
-          style={styles.notFound}
         />
-      </ScreenContainer>
+      </View>
     );
   }
 
@@ -128,34 +123,19 @@ export function ItineraryScreen({
   };
 
   return (
-    <ScreenContainer edges={['top', 'bottom']}>
-      <View style={styles.header}>
-        <Pressable
-          onPress={() => navigation.goBack()}
-          hitSlop={10}
-          accessibilityRole="button"
-          accessibilityLabel="Voltar"
-          style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}
-        >
-          <Feather name="arrow-left" size={20} color={colors.primary} />
-        </Pressable>
-
-        <View style={styles.headerText}>
-          <Text style={styles.headerTitle} numberOfLines={1}>
-            Roteiro — {trip.name}
-          </Text>
-          <Text style={styles.headerSubtitle}>
-            {trip.itinerary.length} {trip.itinerary.length === 1 ? 'dia' : 'dias'} •{' '}
-            {totalActivities}{' '}
-            {totalActivities === 1 ? 'atividade' : 'atividades'}
-          </Text>
-        </View>
-      </View>
-
+    <View style={styles.container}>
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
       >
+        <View style={styles.summaryRow}>
+          <Text style={styles.summaryText}>
+            {trip.itinerary.length} {trip.itinerary.length === 1 ? 'dia' : 'dias'} •{' '}
+            {totalActivities}{' '}
+            {totalActivities === 1 ? 'atividade planejada' : 'atividades planejadas'}
+          </Text>
+        </View>
+
         {trip.itinerary.map((day) => (
           <DaySection
             key={day.dayNumber}
@@ -257,52 +237,29 @@ export function ItineraryScreen({
           </View>
         </KeyboardAvoidingView>
       </Modal>
-    </ScreenContainer>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  notFound: {
+  container: {
     flex: 1,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.md,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
     backgroundColor: colors.background,
   },
-  backButton: {
-    width: 42,
-    height: 42,
-    borderRadius: radii.full,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  pressed: {
-    opacity: 0.75,
-  },
-  headerText: {
+  notFound: {
     flex: 1,
+    padding: spacing.lg,
   },
-  headerTitle: {
-    ...typography.h2,
-    color: colors.text,
+  summaryRow: {
+    marginBottom: spacing.md,
   },
-  headerSubtitle: {
+  summaryText: {
     ...typography.caption,
     color: colors.textSecondary,
   },
   scrollContent: {
     paddingHorizontal: spacing.lg,
-    paddingTop: spacing.lg,
+    paddingTop: spacing.md,
     paddingBottom: spacing.xxl,
   },
   modalBackdrop: {

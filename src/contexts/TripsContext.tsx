@@ -9,7 +9,15 @@ import React, {
 } from 'react';
 
 import { tripService } from '@/services';
-import { CreateActivityInput, CreateTripInput, Trip } from '@/types';
+import {
+  CreateActivityInput,
+  CreateChecklistItemInput,
+  CreateExpenseInput,
+  CreateTripInput,
+  CreateTripPhotoInput,
+  Trip,
+  UpdateTripInput,
+} from '@/types';
 import { isTripPast } from '@/utils';
 
 import { AuthContext } from './AuthContext';
@@ -23,6 +31,7 @@ export interface TripsContextData {
   refreshTrips: () => Promise<void>;
   getTripById: (tripId: string) => Trip | undefined;
   createTrip: (input: CreateTripInput) => Promise<Trip>;
+  updateTrip: (tripId: string, input: UpdateTripInput) => Promise<Trip>;
   deleteTrip: (tripId: string) => Promise<void>;
   addActivity: (
     tripId: string,
@@ -34,6 +43,22 @@ export interface TripsContextData {
     dayNumber: number,
     activityId: string,
   ) => Promise<Trip>;
+  addExpense: (tripId: string, input: CreateExpenseInput) => Promise<Trip>;
+  removeExpense: (tripId: string, expenseId: string) => Promise<Trip>;
+  addChecklistItem: (
+    tripId: string,
+    input: CreateChecklistItemInput,
+  ) => Promise<Trip>;
+  addChecklistItemsBulk: (tripId: string, labels: string[]) => Promise<Trip>;
+  toggleChecklistItem: (tripId: string, itemId: string) => Promise<Trip>;
+  removeChecklistItem: (tripId: string, itemId: string) => Promise<Trip>;
+  addPhoto: (tripId: string, input: CreateTripPhotoInput) => Promise<Trip>;
+  removePhoto: (tripId: string, photoId: string) => Promise<Trip>;
+  setTripNotificationId: (
+    tripId: string,
+    notificationId?: string,
+  ) => Promise<Trip>;
+  resetTripsToSeed: () => Promise<void>;
 }
 
 export const TripsContext = createContext<TripsContextData | undefined>(undefined);
@@ -52,6 +77,14 @@ export function TripsProvider({ children }: TripsProviderProps) {
   const [trips, setTrips] = useState<Trip[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const requestIdRef = useRef(0);
+
+  const replaceTrip = useCallback((updated: Trip) => {
+    setTrips((prev) =>
+      prev
+        .map((trip) => (trip.id === updated.id ? updated : trip))
+        .sort((a, b) => a.startDate.localeCompare(b.startDate)),
+    );
+  }, []);
 
   const refreshTrips = useCallback(async () => {
     const requestId = ++requestIdRef.current;
@@ -99,6 +132,19 @@ export function TripsProvider({ children }: TripsProviderProps) {
     [user],
   );
 
+  const updateTrip = useCallback(
+    async (tripId: string, input: UpdateTripInput) => {
+      if (!user) {
+        throw new Error('Faça login para editar a viagem.');
+      }
+
+      const updated = await tripService.updateTrip(user.id, tripId, input);
+      replaceTrip(updated);
+      return updated;
+    },
+    [user, replaceTrip],
+  );
+
   const deleteTrip = useCallback(
     async (tripId: string) => {
       if (!user) {
@@ -121,10 +167,10 @@ export function TripsProvider({ children }: TripsProviderProps) {
         dayNumber,
         input,
       );
-      setTrips((prev) => prev.map((trip) => (trip.id === tripId ? updated : trip)));
+      replaceTrip(updated);
       return updated;
     },
-    [user],
+    [user, replaceTrip],
   );
 
   const removeActivity = useCallback(
@@ -138,11 +184,140 @@ export function TripsProvider({ children }: TripsProviderProps) {
         dayNumber,
         activityId,
       );
-      setTrips((prev) => prev.map((trip) => (trip.id === tripId ? updated : trip)));
+      replaceTrip(updated);
       return updated;
     },
-    [user],
+    [user, replaceTrip],
   );
+
+  const addExpense = useCallback(
+    async (tripId: string, input: CreateExpenseInput) => {
+      if (!user) {
+        throw new Error('Faça login para registrar gastos.');
+      }
+      const updated = await tripService.addExpense(user.id, tripId, input);
+      replaceTrip(updated);
+      return updated;
+    },
+    [user, replaceTrip],
+  );
+
+  const removeExpense = useCallback(
+    async (tripId: string, expenseId: string) => {
+      if (!user) {
+        throw new Error('Faça login para remover gastos.');
+      }
+      const updated = await tripService.removeExpense(user.id, tripId, expenseId);
+      replaceTrip(updated);
+      return updated;
+    },
+    [user, replaceTrip],
+  );
+
+  const addChecklistItem = useCallback(
+    async (tripId: string, input: CreateChecklistItemInput) => {
+      if (!user) {
+        throw new Error('Faça login para editar o checklist.');
+      }
+      const updated = await tripService.addChecklistItem(user.id, tripId, input);
+      replaceTrip(updated);
+      return updated;
+    },
+    [user, replaceTrip],
+  );
+
+  const addChecklistItemsBulk = useCallback(
+    async (tripId: string, labels: string[]) => {
+      if (!user) {
+        throw new Error('Faça login para editar o checklist.');
+      }
+      const updated = await tripService.addChecklistItemsBulk(
+        user.id,
+        tripId,
+        labels,
+      );
+      replaceTrip(updated);
+      return updated;
+    },
+    [user, replaceTrip],
+  );
+
+  const toggleChecklistItem = useCallback(
+    async (tripId: string, itemId: string) => {
+      if (!user) {
+        throw new Error('Faça login para editar o checklist.');
+      }
+      const updated = await tripService.toggleChecklistItem(
+        user.id,
+        tripId,
+        itemId,
+      );
+      replaceTrip(updated);
+      return updated;
+    },
+    [user, replaceTrip],
+  );
+
+  const removeChecklistItem = useCallback(
+    async (tripId: string, itemId: string) => {
+      if (!user) {
+        throw new Error('Faça login para editar o checklist.');
+      }
+      const updated = await tripService.removeChecklistItem(
+        user.id,
+        tripId,
+        itemId,
+      );
+      replaceTrip(updated);
+      return updated;
+    },
+    [user, replaceTrip],
+  );
+
+  const addPhoto = useCallback(
+    async (tripId: string, input: CreateTripPhotoInput) => {
+      if (!user) {
+        throw new Error('Faça login para adicionar fotos.');
+      }
+      const updated = await tripService.addPhoto(user.id, tripId, input);
+      replaceTrip(updated);
+      return updated;
+    },
+    [user, replaceTrip],
+  );
+
+  const removePhoto = useCallback(
+    async (tripId: string, photoId: string) => {
+      if (!user) {
+        throw new Error('Faça login para remover fotos.');
+      }
+      const updated = await tripService.removePhoto(user.id, tripId, photoId);
+      replaceTrip(updated);
+      return updated;
+    },
+    [user, replaceTrip],
+  );
+
+  const setTripNotificationId = useCallback(
+    async (tripId: string, notificationId?: string) => {
+      if (!user) {
+        throw new Error('Faça login para configurar lembretes.');
+      }
+      const updated = await tripService.setTripNotificationId(
+        user.id,
+        tripId,
+        notificationId,
+      );
+      replaceTrip(updated);
+      return updated;
+    },
+    [user, replaceTrip],
+  );
+
+  const resetTripsToSeed = useCallback(async () => {
+    await tripService.resetTripsToSeed();
+    await refreshTrips();
+  }, [refreshTrips]);
 
   const upcomingTrips = useMemo(
     () =>
@@ -172,9 +347,20 @@ export function TripsProvider({ children }: TripsProviderProps) {
       refreshTrips,
       getTripById,
       createTrip,
+      updateTrip,
       deleteTrip,
       addActivity,
       removeActivity,
+      addExpense,
+      removeExpense,
+      addChecklistItem,
+      addChecklistItemsBulk,
+      toggleChecklistItem,
+      removeChecklistItem,
+      addPhoto,
+      removePhoto,
+      setTripNotificationId,
+      resetTripsToSeed,
     }),
     [
       trips,
@@ -185,9 +371,20 @@ export function TripsProvider({ children }: TripsProviderProps) {
       refreshTrips,
       getTripById,
       createTrip,
+      updateTrip,
       deleteTrip,
       addActivity,
       removeActivity,
+      addExpense,
+      removeExpense,
+      addChecklistItem,
+      addChecklistItemsBulk,
+      toggleChecklistItem,
+      removeChecklistItem,
+      addPhoto,
+      removePhoto,
+      setTripNotificationId,
+      resetTripsToSeed,
     ],
   );
 

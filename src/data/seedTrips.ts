@@ -31,7 +31,8 @@ export function createSeedTrips(userId: string): Trip[] {
       endDate: toISODate(noronhaEnd),
       travelers: 2,
       budget: 8500,
-      description: 'Viagem para relaxar, fazer mergulho livre na Baía do Sancho e curtir o pôr do sol no Boldró.',
+      description:
+        'Viagem para relaxar, fazer mergulho livre na Baía do Sancho e curtir o pôr do sol no Boldró.',
       createdAt: new Date().toISOString(),
       itinerary: [
         {
@@ -130,6 +131,45 @@ export function createSeedTrips(userId: string): Trip[] {
           ],
         },
       ],
+      expenses: [
+        {
+          id: 'exp_noronha_1',
+          description: 'Passagens aéreas (ida e volta)',
+          amount: 2450,
+          category: 'transporte',
+          date: toISODate(noronhaStart),
+        },
+        {
+          id: 'exp_noronha_2',
+          description: 'Pousada Vila dos Remédios (4 diárias)',
+          amount: 3200,
+          category: 'hospedagem',
+          date: toISODate(noronhaStart),
+        },
+        {
+          id: 'exp_noronha_3',
+          description: 'Taxa de Preservação Ambiental + PARNAMAR',
+          amount: 920,
+          category: 'passeios',
+          date: toISODate(noronhaStart),
+        },
+        {
+          id: 'exp_noronha_4',
+          description: 'Reserva passeio de barco',
+          amount: 580,
+          category: 'passeios',
+          date: toISODate(addDays(noronhaStart, 2)),
+        },
+      ],
+      checklist: [
+        { id: 'chk_noronha_1', label: 'Documento de identidade / CNH', checked: true },
+        { id: 'chk_noronha_2', label: 'Comprovante da Taxa de Preservação', checked: true },
+        { id: 'chk_noronha_3', label: 'Protetor solar biodegradável FPS 50+', checked: true },
+        { id: 'chk_noronha_4', label: 'Máscara de snorkel e nadadeira', checked: false },
+        { id: 'chk_noronha_5', label: 'Roupas de banho e chinelo', checked: false },
+        { id: 'chk_noronha_6', label: 'Capa impermeável para celular', checked: false },
+      ],
+      photos: [],
     },
     {
       id: 'trip_seed_gramado',
@@ -140,7 +180,8 @@ export function createSeedTrips(userId: string): Trip[] {
       endDate: toISODate(gramadoEnd),
       travelers: 2,
       budget: 4200,
-      description: 'Roteiro gastronômico com fondue, passeio no Lago Negro e cafés coloniais.',
+      description:
+        'Roteiro gastronômico com fondue, passeio no Lago Negro e cafés coloniais.',
       createdAt: new Date().toISOString(),
       itinerary: [
         {
@@ -195,6 +236,29 @@ export function createSeedTrips(userId: string): Trip[] {
           activities: [],
         },
       ],
+      expenses: [
+        {
+          id: 'exp_gramado_1',
+          description: 'Hotel Centro de Gramado (3 diárias)',
+          amount: 1850,
+          category: 'hospedagem',
+          date: toISODate(gramadoStart),
+        },
+        {
+          id: 'exp_gramado_2',
+          description: 'Transfer Porto Alegre — Gramado',
+          amount: 340,
+          category: 'transporte',
+          date: toISODate(gramadoStart),
+        },
+      ],
+      checklist: [
+        { id: 'chk_gramado_1', label: 'Casaco térmico ou corta-vento', checked: true },
+        { id: 'chk_gramado_2', label: 'Calçado fechado confortável', checked: false },
+        { id: 'chk_gramado_3', label: 'Cachecol e luvas', checked: false },
+        { id: 'chk_gramado_4', label: 'Carregador e power bank', checked: false },
+      ],
+      photos: [],
     },
     {
       id: 'trip_seed_rio',
@@ -205,7 +269,8 @@ export function createSeedTrips(userId: string): Trip[] {
       endDate: toISODate(rioEnd),
       travelers: 3,
       budget: 3600,
-      description: 'Viagem rápida com amigos para conhecer os principais cartões-postais.',
+      description:
+        'Viagem rápida com amigos para conhecer os principais cartões-postais.',
       createdAt: new Date(Date.now() - 40 * 86400000).toISOString(),
       itinerary: [
         {
@@ -246,6 +311,35 @@ export function createSeedTrips(userId: string): Trip[] {
           activities: [],
         },
       ],
+      expenses: [
+        {
+          id: 'exp_rio_1',
+          description: 'Apartamento em Ipanema',
+          amount: 1650,
+          category: 'hospedagem',
+          date: toISODate(rioStart),
+        },
+        {
+          id: 'exp_rio_2',
+          description: 'Ingressos Cristo Redentor e Bondinho',
+          amount: 720,
+          category: 'passeios',
+          date: toISODate(rioStart),
+        },
+        {
+          id: 'exp_rio_3',
+          description: 'Restaurantes e quiosques',
+          amount: 890,
+          category: 'alimentacao',
+          date: toISODate(addDays(rioStart, 1)),
+        },
+      ],
+      checklist: [
+        { id: 'chk_rio_1', label: 'Documento de identidade', checked: true },
+        { id: 'chk_rio_2', label: 'Óculos de sol e protetor', checked: true },
+        { id: 'chk_rio_3', label: 'Tênis para caminhada', checked: true },
+      ],
+      photos: [],
     },
   ];
 }

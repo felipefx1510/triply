@@ -1,5 +1,11 @@
 import { DEMO_USER } from '@/data';
-import { AuthUser, LoginCredentials, RegisterData, User } from '@/types';
+import {
+  AuthUser,
+  LoginCredentials,
+  RegisterData,
+  UpdateProfileInput,
+  User,
+} from '@/types';
 import { generateId } from '@/utils';
 
 import { storage, STORAGE_KEYS } from './storage';
@@ -53,31 +59,72 @@ export const authService = {
   },
 
   async register(data: RegisterData): Promise<AuthUser> {
-    const users = await getStoredUsers();
-    const normalizedEmail = normalizeEmail(data.email);
+    return storage.runExclusive(async () => {
+      const users = await getStoredUsers();
+      const normalizedEmail = normalizeEmail(data.email);
 
-    const emailAlreadyExists = users.some(
-      (user) => normalizeEmail(user.email) === normalizedEmail,
-    );
+      const emailAlreadyExists = users.some(
+        (user) => normalizeEmail(user.email) === normalizedEmail,
+      );
 
-    if (emailAlreadyExists) {
-      throw new Error('Já existe uma conta cadastrada com este e-mail.');
-    }
+      if (emailAlreadyExists) {
+        throw new Error('Já existe uma conta cadastrada com este e-mail.');
+      }
 
-    const newUser: User = {
-      id: generateId('user'),
-      name: data.name.trim(),
-      email: normalizedEmail,
-      password: data.password,
-      createdAt: new Date().toISOString(),
-    };
+      const newUser: User = {
+        id: generateId('user'),
+        name: data.name.trim(),
+        email: normalizedEmail,
+        password: data.password,
+        createdAt: new Date().toISOString(),
+      };
 
-    const updatedUsers = [...users, newUser];
-    await storage.setItem(STORAGE_KEYS.USERS, updatedUsers);
+      const updatedUsers = [...users, newUser];
+      await storage.setItem(STORAGE_KEYS.USERS, updatedUsers);
 
-    const authUser = toAuthUser(newUser);
-    await storage.setItem(STORAGE_KEYS.SESSION, authUser);
-    return authUser;
+      const authUser = toAuthUser(newUser);
+      await storage.setItem(STORAGE_KEYS.SESSION, authUser);
+      return authUser;
+    });
+  },
+
+  updateProfile(userId: string, input: UpdateProfileInput): Promise<AuthUser> {
+    return storage.runExclusive(async () => {
+      const users = await getStoredUsers();
+      const normalizedEmail = normalizeEmail(input.email);
+
+      const emailTaken = users.some(
+        (user) =>
+          user.id !== userId && normalizeEmail(user.email) === normalizedEmail,
+      );
+
+      if (emailTaken) {
+        throw new Error('Este e-mail já está em uso por outra conta.');
+      }
+
+      let updatedUser: User | null = null;
+      const updatedUsers = users.map((user) => {
+        if (user.id !== userId) {
+          return user;
+        }
+        updatedUser = {
+          ...user,
+          name: input.name.trim(),
+          email: normalizedEmail,
+          avatarUrl: input.avatarUrl !== undefined ? input.avatarUrl : user.avatarUrl,
+        };
+        return updatedUser;
+      });
+
+      if (!updatedUser) {
+        throw new Error('Usuário não encontrado.');
+      }
+
+      await storage.setItem(STORAGE_KEYS.USERS, updatedUsers);
+      const authUser = toAuthUser(updatedUser);
+      await storage.setItem(STORAGE_KEYS.SESSION, authUser);
+      return authUser;
+    });
   },
 
   async recoverPassword(email: string): Promise<void> {

@@ -6,11 +6,6 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "splash": {
-      "image": "./assets/splash-icon.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#102B35"
-    },
     "ios": {
       "supportsTablet": true
     },
@@ -33,7 +28,39 @@
       "expo-font",
       "@react-native-community/datetimepicker",
       "expo-image",
-      "expo-splash-screen"
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "resizeMode": "contain",
+          "backgroundColor": "#102B35"
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "O Triply precisa da câmera para capturar fotos do perfil e do diário de viagem."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "O Triply precisa acessar sua galeria para escolher fotos do perfil e das viagens."
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "O Triply usa sua localização para mostrar destinos próximos e registrar o local das suas fotos."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/android-icon-monochrome.png",
+          "color": "#102B35"
+        }
+      ]
     ]
   }
 }

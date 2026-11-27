@@ -2,9 +2,17 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import React from 'react';
 
 import {
+  DestinationDetailsScreen,
+  DestinationsMapScreen,
+} from '@/screens/destination';
+import { EditProfileScreen, SettingsScreen } from '@/screens/profile';
+import {
+  AddExpenseScreen,
+  CameraScreen,
   CreateTripScreen,
-  ItineraryScreen,
+  EditTripScreen,
   TripDetailsScreen,
+  TripHubScreen,
 } from '@/screens/trips';
 import { colors } from '@/theme';
 
@@ -24,9 +32,32 @@ export function AppStack() {
       }}
     >
       <Stack.Screen name="MainTabs" component={MainTabs} />
-      <Stack.Screen name="CreateTrip" component={CreateTripScreen} />
+      <Stack.Screen name="DestinationDetails" component={DestinationDetailsScreen} />
+      <Stack.Screen name="DestinationsMap" component={DestinationsMapScreen} />
       <Stack.Screen name="TripDetails" component={TripDetailsScreen} />
-      <Stack.Screen name="Itinerary" component={ItineraryScreen} />
+      <Stack.Screen name="TripHub" component={TripHubScreen} />
+      <Stack.Screen name="Settings" component={SettingsScreen} />
+
+      <Stack.Group
+        screenOptions={{
+          presentation: 'modal',
+          animation: 'slide_from_bottom',
+        }}
+      >
+        <Stack.Screen name="CreateTrip" component={CreateTripScreen} />
+        <Stack.Screen name="EditTrip" component={EditTripScreen} />
+        <Stack.Screen name="AddExpense" component={AddExpenseScreen} />
+        <Stack.Screen name="EditProfile" component={EditProfileScreen} />
+      </Stack.Group>
+
+      <Stack.Group
+        screenOptions={{
+          presentation: 'fullScreenModal',
+          animation: 'fade',
+        }}
+      >
+        <Stack.Screen name="Camera" component={CameraScreen} />
+      </Stack.Group>
     </Stack.Navigator>
   );
 }

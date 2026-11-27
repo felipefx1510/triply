@@ -1,6 +1,6 @@
 import { Feather } from '@expo/vector-icons';
 import React, { ComponentProps, useEffect, useMemo, useState } from 'react';
-import { FlatList, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import {
   Chip,
@@ -11,7 +11,7 @@ import {
 } from '@/components';
 import { DESTINATION_CATEGORIES, DESTINATIONS } from '@/data';
 import { MainTabScreenProps } from '@/navigation/types';
-import { colors, spacing, typography } from '@/theme';
+import { colors, radii, shadows, spacing, typography } from '@/theme';
 import { DestinationCategoryFilter } from '@/types';
 
 type FeatherIconName = ComponentProps<typeof Feather>['name'];
@@ -66,11 +66,21 @@ export function ExploreScreen({ navigation, route }: MainTabScreenProps<'Explore
         ItemSeparatorComponent={() => <View style={styles.separator} />}
         ListHeaderComponent={
           <View style={styles.headerBlock}>
-            <View style={styles.titleBlock}>
-              <Text style={styles.title}>Explorar destinos</Text>
-              <Text style={styles.subtitle}>
-                Toque em um destino para iniciar o planejamento da sua viagem.
-              </Text>
+            <View style={styles.titleRow}>
+              <View style={styles.titleBlock}>
+                <Text style={styles.title}>Explorar destinos</Text>
+                <Text style={styles.subtitle}>
+                  Toque em um destino para ver detalhes ou iniciar o planejamento.
+                </Text>
+              </View>
+              <Pressable
+                onPress={() => navigation.navigate('DestinationsMap')}
+                accessibilityRole="button"
+                accessibilityLabel="Abrir mapa de destinos"
+                style={({ pressed }) => [styles.mapButton, pressed && styles.pressed]}
+              >
+                <Feather name="map" size={20} color={colors.primary} />
+              </Pressable>
             </View>
 
             <SearchBar
@@ -118,7 +128,7 @@ export function ExploreScreen({ navigation, route }: MainTabScreenProps<'Explore
               destination={item}
               variant="full"
               onPress={() =>
-                navigation.navigate('CreateTrip', { destinationId: item.id })
+                navigation.navigate('DestinationDetails', { destinationId: item.id })
               }
             />
           </View>
@@ -138,8 +148,29 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     marginBottom: spacing.md,
   },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+  },
   titleBlock: {
+    flex: 1,
     gap: spacing.xs,
+  },
+  mapButton: {
+    width: 44,
+    height: 44,
+    borderRadius: radii.full,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...shadows.soft,
+  },
+  pressed: {
+    opacity: 0.8,
   },
   title: {
     ...typography.display,

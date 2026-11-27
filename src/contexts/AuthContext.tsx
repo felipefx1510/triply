@@ -1,7 +1,7 @@
 import React, { createContext, useCallback, useEffect, useMemo, useState } from 'react';
 
 import { authService } from '@/services';
-import { AuthUser, LoginCredentials, RegisterData } from '@/types';
+import { AuthUser, LoginCredentials, RegisterData, UpdateProfileInput } from '@/types';
 
 export interface AuthContextData {
   user: AuthUser | null;
@@ -11,6 +11,7 @@ export interface AuthContextData {
   signUp: (data: RegisterData) => Promise<void>;
   signOut: () => Promise<void>;
   recoverPassword: (email: string) => Promise<void>;
+  updateProfile: (input: UpdateProfileInput) => Promise<AuthUser>;
 }
 
 export const AuthContext = createContext<AuthContextData | undefined>(undefined);
@@ -66,6 +67,18 @@ export function AuthProvider({ children }: AuthProviderProps) {
     await authService.recoverPassword(email);
   }, []);
 
+  const updateProfile = useCallback(
+    async (input: UpdateProfileInput) => {
+      if (!user) {
+        throw new Error('Faça login para editar seu perfil.');
+      }
+      const updated = await authService.updateProfile(user.id, input);
+      setUser(updated);
+      return updated;
+    },
+    [user],
+  );
+
   const value = useMemo<AuthContextData>(
     () => ({
       user,
@@ -75,8 +88,9 @@ export function AuthProvider({ children }: AuthProviderProps) {
       signUp,
       signOut,
       recoverPassword,
+      updateProfile,
     }),
-    [user, isLoading, signIn, signUp, signOut, recoverPassword],
+    [user, isLoading, signIn, signUp, signOut, recoverPassword, updateProfile],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

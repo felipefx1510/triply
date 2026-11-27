@@ -5,6 +5,7 @@ export const STORAGE_KEYS = {
   SESSION: '@triply:session',
   TRIPS: '@triply:trips',
   TRIPS_SEEDED: '@triply:trips_seeded',
+  SETTINGS: '@triply:settings',
 } as const;
 
 let writeQueue: Promise<unknown> = Promise.resolve();
@@ -31,6 +32,10 @@ export const storage = {
 
   async removeItem(key: string): Promise<void> {
     await AsyncStorage.removeItem(key);
+  },
+
+  async multiRemove(keys: string[]): Promise<void> {
+    await AsyncStorage.multiRemove(keys);
   },
 
   runExclusive<T>(task: () => Promise<T>): Promise<T> {

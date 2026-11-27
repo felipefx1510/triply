@@ -2,6 +2,11 @@ import { ImageProps } from 'expo-image';
 
 export type AppImageSource = ImageProps['source'];
 
+export interface Coordinates {
+  latitude: number;
+  longitude: number;
+}
+
 export type DestinationCategory =
   | 'praia'
   | 'montanha'
@@ -29,5 +34,6 @@ export interface Destination {
   bestSeason: string;
   averageDailyCost: number;
   highlights: string[];
+  coordinates: Coordinates;
   featured?: boolean;
 }

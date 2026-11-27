@@ -19,3 +19,9 @@ export interface RegisterData {
   email: string;
   password: string;
 }
+
+export interface UpdateProfileInput {
+  name: string;
+  email: string;
+  avatarUrl?: string;
+}

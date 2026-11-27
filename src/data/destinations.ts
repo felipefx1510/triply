@@ -16,6 +16,7 @@ export const DESTINATIONS: Destination[] = [
     bestSeason: 'Ago — Nov',
     averageDailyCost: 950,
     highlights: ['Baía do Sancho', 'Mirante Dois Irmãos', 'Mergulho livre'],
+    coordinates: { latitude: -3.8549, longitude: -32.4233 },
     featured: true,
   },
   {
@@ -31,6 +32,7 @@ export const DESTINATIONS: Destination[] = [
     bestSeason: 'Abr — Out',
     averageDailyCost: 520,
     highlights: ['Pão de Açúcar', 'Cristo Redentor', 'Praia de Ipanema'],
+    coordinates: { latitude: -22.9068, longitude: -43.1729 },
     featured: true,
   },
   {
@@ -46,6 +48,7 @@ export const DESTINATIONS: Destination[] = [
     bestSeason: 'Mai — Ago',
     averageDailyCost: 580,
     highlights: ['Lago Negro', 'Rua Coberta', 'Rota da Serra'],
+    coordinates: { latitude: -29.3746, longitude: -50.8764 },
     featured: true,
   },
   {
@@ -61,6 +64,7 @@ export const DESTINATIONS: Destination[] = [
     bestSeason: 'Set — Mar',
     averageDailyCost: 430,
     highlights: ['Pelourinho', 'Elevador Lacerda', 'Farol da Barra'],
+    coordinates: { latitude: -12.9714, longitude: -38.5014 },
   },
   {
     id: 'paris',
@@ -75,6 +79,7 @@ export const DESTINATIONS: Destination[] = [
     bestSeason: 'Abr — Jun',
     averageDailyCost: 1150,
     highlights: ['Torre Eiffel', 'Museu do Louvre', 'Montmartre'],
+    coordinates: { latitude: 48.8566, longitude: 2.3522 },
     featured: true,
   },
   {
@@ -90,6 +95,7 @@ export const DESTINATIONS: Destination[] = [
     bestSeason: 'Abr — Out',
     averageDailyCost: 980,
     highlights: ['Coliseu', 'Fontana di Trevi', 'Trastevere'],
+    coordinates: { latitude: 41.9028, longitude: 12.4964 },
   },
   {
     id: 'toquio',
@@ -104,6 +110,7 @@ export const DESTINATIONS: Destination[] = [
     bestSeason: 'Mar — Mai',
     averageDailyCost: 1080,
     highlights: ['Senso-ji', 'Shibuya', 'Jardins de Shinjuku'],
+    coordinates: { latitude: 35.6762, longitude: 139.6503 },
     featured: true,
   },
 ];

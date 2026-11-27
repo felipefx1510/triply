@@ -98,6 +98,20 @@ export function ProfileScreen({ navigation }: MainTabScreenProps<'Profile'>) {
 
       <Card padded={false} style={styles.menuCard}>
         <MenuRow
+          icon="edit-3"
+          label="Editar perfil"
+          subtitle="Altere seu nome, e-mail e foto de perfil"
+          onPress={() => navigation.navigate('EditProfile')}
+        />
+        <View style={styles.divider} />
+        <MenuRow
+          icon="sliders"
+          label="Configurações"
+          subtitle="Conectividade, lembretes e armazenamento"
+          onPress={() => navigation.navigate('Settings')}
+        />
+        <View style={styles.divider} />
+        <MenuRow
           icon="plus-circle"
           label="Planejar nova viagem"
           subtitle="Crie um novo roteiro personalizado"

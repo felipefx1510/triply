@@ -151,7 +151,7 @@ export function HomeScreen({ navigation }: MainTabScreenProps<'Home'>) {
               destination={item}
               variant="featured"
               onPress={() =>
-                navigation.navigate('CreateTrip', { destinationId: item.id })
+                navigation.navigate('DestinationDetails', { destinationId: item.id })
               }
             />
           )}

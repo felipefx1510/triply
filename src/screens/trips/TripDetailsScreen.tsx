@@ -123,9 +123,20 @@ export function TripDetailsScreen({
               <Feather name="arrow-left" size={20} color={colors.white} />
             </Pressable>
 
-            <View style={styles.countdownPill}>
-              <Feather name="clock" size={12} color={colors.primary} />
-              <Text style={styles.countdownText}>{countdown}</Text>
+            <View style={styles.heroRightActions}>
+              <View style={styles.countdownPill}>
+                <Feather name="clock" size={12} color={colors.primary} />
+                <Text style={styles.countdownText}>{countdown}</Text>
+              </View>
+              <Pressable
+                onPress={() => navigation.navigate('EditTrip', { tripId: trip.id })}
+                hitSlop={10}
+                accessibilityRole="button"
+                accessibilityLabel="Editar viagem"
+                style={({ pressed }) => [styles.heroBackButton, pressed && styles.pressed]}
+              >
+                <Feather name="edit-2" size={18} color={colors.white} />
+              </Pressable>
             </View>
           </View>
 
@@ -143,6 +154,64 @@ export function TripDetailsScreen({
         </View>
 
         <View style={styles.body}>
+          <View style={styles.hubShortcuts}>
+            <Pressable
+              onPress={() =>
+                navigation.navigate('TripHub', {
+                  tripId: trip.id,
+                  initialTab: 'ItineraryTab',
+                })
+              }
+              style={({ pressed }) => [styles.hubShortcutItem, pressed && styles.pressed]}
+            >
+              <Feather name="map" size={18} color={colors.primary} />
+              <Text style={styles.hubShortcutLabel}>Roteiro</Text>
+              <Text style={styles.hubShortcutMeta}>{totalActivities}</Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() =>
+                navigation.navigate('TripHub', {
+                  tripId: trip.id,
+                  initialTab: 'ExpensesTab',
+                })
+              }
+              style={({ pressed }) => [styles.hubShortcutItem, pressed && styles.pressed]}
+            >
+              <Feather name="credit-card" size={18} color={colors.primary} />
+              <Text style={styles.hubShortcutLabel}>Gastos</Text>
+              <Text style={styles.hubShortcutMeta}>{trip.expenses.length}</Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() =>
+                navigation.navigate('TripHub', {
+                  tripId: trip.id,
+                  initialTab: 'ChecklistTab',
+                })
+              }
+              style={({ pressed }) => [styles.hubShortcutItem, pressed && styles.pressed]}
+            >
+              <Feather name="check-square" size={18} color={colors.primary} />
+              <Text style={styles.hubShortcutLabel}>Bagagem</Text>
+              <Text style={styles.hubShortcutMeta}>{trip.checklist.length}</Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() =>
+                navigation.navigate('TripHub', {
+                  tripId: trip.id,
+                  initialTab: 'PhotosTab',
+                })
+              }
+              style={({ pressed }) => [styles.hubShortcutItem, pressed && styles.pressed]}
+            >
+              <Feather name="camera" size={18} color={colors.primary} />
+              <Text style={styles.hubShortcutLabel}>Fotos</Text>
+              <Text style={styles.hubShortcutMeta}>{trip.photos.length}</Text>
+            </Pressable>
+          </View>
+
           <View style={styles.grid}>
             <TripInfoItem
               icon="calendar"
@@ -238,7 +307,10 @@ export function TripDetailsScreen({
               leftIcon="map"
               rightIcon="arrow-right"
               onPress={() =>
-                navigation.navigate('Itinerary', { tripId: trip.id })
+                navigation.navigate('TripHub', {
+                  tripId: trip.id,
+                  initialTab: 'ItineraryTab',
+                })
               }
               fullWidth
               size="lg"
@@ -277,6 +349,35 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+  },
+  heroRightActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  hubShortcuts: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  hubShortcutItem: {
+    flex: 1,
+    backgroundColor: colors.surface,
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.xs,
+    alignItems: 'center',
+    gap: 4,
+  },
+  hubShortcutLabel: {
+    ...typography.caption,
+    color: colors.text,
+  },
+  hubShortcutMeta: {
+    ...typography.caption,
+    fontSize: 11,
+    color: colors.textSecondary,
   },
   heroBackButton: {
     width: 42,
