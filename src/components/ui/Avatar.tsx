@@ -13,13 +13,16 @@ export interface AvatarProps {
   style?: StyleProp<ViewStyle>;
 }
 
+const SAFE_IMAGE_URI = /^https?:\/\//i;
+
 export function Avatar({ name, imageUrl, size = 44, onPress, style }: AvatarProps) {
   const initials = getInitials(name);
   const fontSize = Math.round(size * 0.36);
+  const hasSafeImage = Boolean(imageUrl && SAFE_IMAGE_URI.test(imageUrl.trim()));
 
-  const content = imageUrl ? (
+  const content = hasSafeImage ? (
     <Image
-      source={{ uri: imageUrl }}
+      source={{ uri: imageUrl!.trim() }}
       style={{ width: size, height: size, borderRadius: radii.full }}
       contentFit="cover"
       transition={200}

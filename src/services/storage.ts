@@ -4,7 +4,10 @@ export const STORAGE_KEYS = {
   USERS: '@triply:users',
   SESSION: '@triply:session',
   TRIPS: '@triply:trips',
+  TRIPS_SEEDED: '@triply:trips_seeded',
 } as const;
+
+let writeQueue: Promise<unknown> = Promise.resolve();
 
 export const storage = {
   async getItem<T>(key: string): Promise<T | null> {
@@ -14,7 +17,10 @@ export const storage = {
         return null;
       }
       return JSON.parse(raw) as T;
-    } catch {
+    } catch (error) {
+      if (__DEV__) {
+        console.warn(`[Triply Storage] Falha ao ler chave ${key}:`, error);
+      }
       return null;
     }
   },
@@ -25,5 +31,11 @@ export const storage = {
 
   async removeItem(key: string): Promise<void> {
     await AsyncStorage.removeItem(key);
+  },
+
+  runExclusive<T>(task: () => Promise<T>): Promise<T> {
+    const next = writeQueue.then(task, task);
+    writeQueue = next.catch(() => undefined);
+    return next;
   },
 };

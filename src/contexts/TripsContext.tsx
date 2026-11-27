@@ -1,9 +1,18 @@
-import React, { createContext, useCallback, useEffect, useMemo, useState } from 'react';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 
-import { useAuth } from '@/hooks/useAuth';
 import { tripService } from '@/services';
 import { CreateActivityInput, CreateTripInput, Trip } from '@/types';
 import { isTripPast } from '@/utils';
+
+import { AuthContext } from './AuthContext';
 
 export interface TripsContextData {
   trips: Trip[];
@@ -34,22 +43,35 @@ interface TripsProviderProps {
 }
 
 export function TripsProvider({ children }: TripsProviderProps) {
-  const { user } = useAuth();
+  const authContext = useContext(AuthContext);
+  if (!authContext) {
+    throw new Error('TripsProvider deve ser utilizado dentro de um AuthProvider.');
+  }
+
+  const { user } = authContext;
   const [trips, setTrips] = useState<Trip[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const requestIdRef = useRef(0);
 
   const refreshTrips = useCallback(async () => {
+    const requestId = ++requestIdRef.current;
+
     if (!user) {
       setTrips([]);
+      setIsLoading(false);
       return;
     }
 
     setIsLoading(true);
     try {
       const userTrips = await tripService.getTripsByUser(user.id);
-      setTrips(userTrips);
+      if (requestIdRef.current === requestId) {
+        setTrips(userTrips);
+      }
     } finally {
-      setIsLoading(false);
+      if (requestIdRef.current === requestId) {
+        setIsLoading(false);
+      }
     }
   }, [user]);
 
@@ -77,27 +99,49 @@ export function TripsProvider({ children }: TripsProviderProps) {
     [user],
   );
 
-  const deleteTrip = useCallback(async (tripId: string) => {
-    await tripService.deleteTrip(tripId);
-    setTrips((prev) => prev.filter((trip) => trip.id !== tripId));
-  }, []);
+  const deleteTrip = useCallback(
+    async (tripId: string) => {
+      if (!user) {
+        throw new Error('Faça login para excluir uma viagem.');
+      }
+      await tripService.deleteTrip(user.id, tripId);
+      setTrips((prev) => prev.filter((trip) => trip.id !== tripId));
+    },
+    [user],
+  );
 
   const addActivity = useCallback(
     async (tripId: string, dayNumber: number, input: CreateActivityInput) => {
-      const updated = await tripService.addActivity(tripId, dayNumber, input);
+      if (!user) {
+        throw new Error('Faça login para editar o roteiro.');
+      }
+      const updated = await tripService.addActivity(
+        user.id,
+        tripId,
+        dayNumber,
+        input,
+      );
       setTrips((prev) => prev.map((trip) => (trip.id === tripId ? updated : trip)));
       return updated;
     },
-    [],
+    [user],
   );
 
   const removeActivity = useCallback(
     async (tripId: string, dayNumber: number, activityId: string) => {
-      const updated = await tripService.removeActivity(tripId, dayNumber, activityId);
+      if (!user) {
+        throw new Error('Faça login para editar o roteiro.');
+      }
+      const updated = await tripService.removeActivity(
+        user.id,
+        tripId,
+        dayNumber,
+        activityId,
+      );
       setTrips((prev) => prev.map((trip) => (trip.id === tripId ? updated : trip)));
       return updated;
     },
-    [],
+    [user],
   );
 
   const upcomingTrips = useMemo(

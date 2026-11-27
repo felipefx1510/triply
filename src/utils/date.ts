@@ -105,8 +105,10 @@ export function formatCountdownLabel(startIso: string, endIso: string): string {
   return 'Viagem concluída';
 }
 
+const MAX_ITINERARY_DAYS = 60;
+
 export function generateItineraryDays(startIso: string, endIso: string): ItineraryDay[] {
-  const totalDays = getTripDurationDays(startIso, endIso);
+  const totalDays = Math.min(MAX_ITINERARY_DAYS, getTripDurationDays(startIso, endIso));
   const start = parseISODate(startIso);
 
   return Array.from({ length: totalDays }, (_, index) => {

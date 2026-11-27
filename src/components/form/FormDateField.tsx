@@ -13,7 +13,7 @@ import {
   ViewStyle,
 } from 'react-native';
 
-import { Button } from '@/components/ui';
+import { Button, TextField } from '@/components/ui';
 import { colors, radii, spacing, typography } from '@/theme';
 import { formatDateFull, parseISODate, toISODate } from '@/utils';
 
@@ -53,6 +53,7 @@ export function FormDateField<T extends FieldValues>({
 }: FormDateFieldProps<T>) {
   const [isOpen, setIsOpen] = useState(false);
   const [draftDate, setDraftDate] = useState<Date>(new Date());
+  const [webDraft, setWebDraft] = useState('');
 
   return (
     <Controller
@@ -78,6 +79,11 @@ export function FormDateField<T extends FieldValues>({
 
         const handleOpen = () => {
           setDraftDate(currentDate);
+          setWebDraft(
+            mode === 'time'
+              ? stringValue || '09:00'
+              : stringValue || toISODate(currentDate),
+          );
           setIsOpen(true);
         };
 
@@ -121,7 +127,9 @@ export function FormDateField<T extends FieldValues>({
                 style={[styles.valueText, !displayValue && styles.placeholderText]}
                 numberOfLines={1}
               >
-                {displayValue || placeholder || (mode === 'time' ? 'Selecionar horário' : 'Selecionar data')}
+                {displayValue ||
+                  placeholder ||
+                  (mode === 'time' ? 'Selecionar horário' : 'Selecionar data')}
               </Text>
               <Feather name="chevron-down" size={16} color={colors.textSecondary} />
             </Pressable>
@@ -153,7 +161,10 @@ export function FormDateField<T extends FieldValues>({
                 onRequestClose={() => setIsOpen(false)}
               >
                 <View style={styles.modalBackdrop}>
-                  <Pressable style={StyleSheet.absoluteFill} onPress={() => setIsOpen(false)} />
+                  <Pressable
+                    style={StyleSheet.absoluteFill}
+                    onPress={() => setIsOpen(false)}
+                  />
                   <View style={styles.modalCard}>
                     <Text style={styles.modalTitle}>{label}</Text>
                     <DateTimePicker
@@ -179,6 +190,53 @@ export function FormDateField<T extends FieldValues>({
                         size="sm"
                         onPress={() => {
                           commitDate(draftDate);
+                          setIsOpen(false);
+                        }}
+                        style={styles.modalButton}
+                      />
+                    </View>
+                  </View>
+                </View>
+              </Modal>
+            ) : null}
+
+            {isOpen && Platform.OS === 'web' ? (
+              <Modal
+                visible={isOpen}
+                transparent
+                animationType="fade"
+                onRequestClose={() => setIsOpen(false)}
+              >
+                <View style={styles.modalBackdrop}>
+                  <Pressable
+                    style={StyleSheet.absoluteFill}
+                    onPress={() => setIsOpen(false)}
+                  />
+                  <View style={styles.modalCard}>
+                    <Text style={styles.modalTitle}>{label}</Text>
+                    <TextField
+                      value={webDraft}
+                      onChangeText={setWebDraft}
+                      placeholder={mode === 'time' ? 'HH:mm (ex.: 09:00)' : 'AAAA-MM-DD'}
+                      helperText={
+                        mode === 'time'
+                          ? 'Formato 24h: HH:mm'
+                          : 'Formato ISO: AAAA-MM-DD'
+                      }
+                    />
+                    <View style={styles.modalActions}>
+                      <Button
+                        title="Cancelar"
+                        variant="outline"
+                        size="sm"
+                        onPress={() => setIsOpen(false)}
+                        style={styles.modalButton}
+                      />
+                      <Button
+                        title="Confirmar"
+                        size="sm"
+                        onPress={() => {
+                          onChange(webDraft.trim());
                           setIsOpen(false);
                         }}
                         style={styles.modalButton}
