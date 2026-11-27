@@ -1,0 +1,94 @@
+import { DEMO_USER } from '@/data';
+import { AuthUser, LoginCredentials, RegisterData, User } from '@/types';
+import { generateId } from '@/utils';
+
+import { storage, STORAGE_KEYS } from './storage';
+
+function toAuthUser(user: User): AuthUser {
+  const { password: _password, ...safeUser } = user;
+  return safeUser;
+}
+
+function normalizeEmail(email: string): string {
+  return email.trim().toLowerCase();
+}
+
+async function getStoredUsers(): Promise<User[]> {
+  const users = await storage.getItem<User[]>(STORAGE_KEYS.USERS);
+  if (users && users.length > 0) {
+    return users;
+  }
+
+  const initialUsers = [DEMO_USER];
+  await storage.setItem(STORAGE_KEYS.USERS, initialUsers);
+  return initialUsers;
+}
+
+export const authService = {
+  async initialize(): Promise<void> {
+    await getStoredUsers();
+  },
+
+  async getSession(): Promise<AuthUser | null> {
+    return storage.getItem<AuthUser>(STORAGE_KEYS.SESSION);
+  },
+
+  async login(credentials: LoginCredentials): Promise<AuthUser> {
+    const users = await getStoredUsers();
+    const normalizedEmail = normalizeEmail(credentials.email);
+
+    const found = users.find(
+      (user) =>
+        normalizeEmail(user.email) === normalizedEmail &&
+        user.password === credentials.password,
+    );
+
+    if (!found) {
+      throw new Error('E-mail ou senha incorretos.');
+    }
+
+    const authUser = toAuthUser(found);
+    await storage.setItem(STORAGE_KEYS.SESSION, authUser);
+    return authUser;
+  },
+
+  async register(data: RegisterData): Promise<AuthUser> {
+    const users = await getStoredUsers();
+    const normalizedEmail = normalizeEmail(data.email);
+
+    const emailAlreadyExists = users.some(
+      (user) => normalizeEmail(user.email) === normalizedEmail,
+    );
+
+    if (emailAlreadyExists) {
+      throw new Error('Já existe uma conta cadastrada com este e-mail.');
+    }
+
+    const newUser: User = {
+      id: generateId('user'),
+      name: data.name.trim(),
+      email: normalizedEmail,
+      password: data.password,
+      createdAt: new Date().toISOString(),
+    };
+
+    const updatedUsers = [...users, newUser];
+    await storage.setItem(STORAGE_KEYS.USERS, updatedUsers);
+
+    const authUser = toAuthUser(newUser);
+    await storage.setItem(STORAGE_KEYS.SESSION, authUser);
+    return authUser;
+  },
+
+  async recoverPassword(email: string): Promise<void> {
+    await getStoredUsers();
+    const normalizedEmail = normalizeEmail(email);
+    if (!normalizedEmail) {
+      throw new Error('Informe um e-mail válido.');
+    }
+  },
+
+  async logout(): Promise<void> {
+    await storage.removeItem(STORAGE_KEYS.SESSION);
+  },
+};
