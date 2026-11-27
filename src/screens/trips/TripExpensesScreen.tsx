@@ -1,5 +1,4 @@
 import { Feather } from '@expo/vector-icons';
-import * as Haptics from 'expo-haptics';
 import React, { ComponentProps, useCallback, useMemo, useState } from 'react';
 import {
   Alert,
@@ -23,6 +22,7 @@ import { useTrips } from '@/hooks';
 import { TripTopTabScreenProps } from '@/navigation/types';
 import { colors, spacing, typography } from '@/theme';
 import { Expense, ExpenseCategory } from '@/types';
+import { haptics } from '@/utils';
 
 type FeatherIconName = ComponentProps<typeof Feather>['name'];
 type ExpenseFilter = 'todos' | ExpenseCategory;
@@ -70,7 +70,7 @@ export function TripExpensesScreen({
             style: 'destructive',
             onPress: async () => {
               await removeExpense(trip.id, expenseId);
-              await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              await haptics.light();
             },
           },
         ],

@@ -1,6 +1,5 @@
 import { Feather } from '@expo/vector-icons';
 import { CameraType, CameraView, FlashMode, useCameraPermissions } from 'expo-camera';
-import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { StatusBar } from 'expo-status-bar';
 import React, { useRef, useState } from 'react';
@@ -22,6 +21,7 @@ import { useAuth, useLocation, useTrips } from '@/hooks';
 import { AppStackScreenProps } from '@/navigation/types';
 import { fileService } from '@/services';
 import { colors, radii, spacing, typography } from '@/theme';
+import { haptics } from '@/utils';
 
 const FLASH_CYCLE: FlashMode[] = ['off', 'on', 'auto'];
 const FLASH_LABELS: Record<FlashMode, string> = {
@@ -56,7 +56,7 @@ export function CameraScreen({
 
   const handleToggleFacing = () => {
     setFacing((prev) => (prev === 'back' ? 'front' : 'back'));
-    Haptics.selectionAsync().catch(() => {});
+    haptics.selection();
   };
 
   const handleCycleFlash = () => {
@@ -64,7 +64,7 @@ export function CameraScreen({
       const idx = FLASH_CYCLE.indexOf(prev);
       return FLASH_CYCLE[(idx + 1) % FLASH_CYCLE.length];
     });
-    Haptics.selectionAsync().catch(() => {});
+    haptics.selection();
   };
 
   const handleCapture = async () => {
@@ -74,7 +74,7 @@ export function CameraScreen({
 
     setIsCapturing(true);
     try {
-      await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      await haptics.medium();
       const photo = await cameraRef.current.takePictureAsync({
         quality: 0.78,
       });
@@ -118,7 +118,7 @@ export function CameraScreen({
         });
       }
 
-      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      await haptics.success();
       navigation.goBack();
     } catch (error) {
       Alert.alert(

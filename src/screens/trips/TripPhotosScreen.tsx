@@ -1,4 +1,3 @@
-import * as Haptics from 'expo-haptics';
 import * as ImagePicker from 'expo-image-picker';
 import React, { useCallback, useMemo, useState } from 'react';
 import {
@@ -16,6 +15,7 @@ import { TripTopTabScreenProps } from '@/navigation/types';
 import { fileService } from '@/services';
 import { colors, spacing, typography } from '@/theme';
 import { TripPhoto } from '@/types';
+import { haptics } from '@/utils';
 
 const GRID_COLUMNS = 3;
 const GRID_GAP = spacing.sm;
@@ -84,7 +84,7 @@ export function TripPhotosScreen({
         latitude: coords?.latitude,
         longitude: coords?.longitude,
       });
-      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      await haptics.success();
     } catch {
       Alert.alert('Erro', 'Não foi possível importar a imagem da galeria.');
     } finally {
@@ -109,7 +109,7 @@ export function TripPhotosScreen({
               setSelectedPhoto(null);
               await removePhoto(trip.id, photo.id);
               fileService.deleteLocalImage(photo.uri);
-              await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              await haptics.light();
             },
           },
         ],

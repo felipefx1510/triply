@@ -1,6 +1,5 @@
 import { Feather } from '@expo/vector-icons';
 import { zodResolver } from '@hookform/resolvers/zod';
-import * as Haptics from 'expo-haptics';
 import React, { ComponentProps } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -18,7 +17,7 @@ import { useTrips } from '@/hooks';
 import { AppStackScreenProps } from '@/navigation/types';
 import { ExpenseFormValues, expenseSchema } from '@/schemas';
 import { colors, radii, spacing, typography } from '@/theme';
-import { parseCurrencyInput, toISODate } from '@/utils';
+import { haptics, parseCurrencyInput, toISODate } from '@/utils';
 
 type FeatherIconName = ComponentProps<typeof Feather>['name'];
 
@@ -66,7 +65,7 @@ export function AddExpenseScreen({
         category: values.category,
         date: values.date,
       });
-      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      await haptics.success();
       navigation.goBack();
     } catch (error) {
       Alert.alert(

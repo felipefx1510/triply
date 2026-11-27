@@ -4,20 +4,19 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
 import React from 'react';
 import {
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
-import MapView, { Marker } from 'react-native-maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
   Button,
   Card,
   EmptyState,
+  MiniDestinationMap,
   ScreenContainer,
   TripInfoItem,
 } from '@/components';
@@ -168,27 +167,10 @@ export function DestinationDetailsScreen({
           </Card>
 
           <Card padded={false} style={styles.miniMapCard}>
-            {Platform.OS !== 'web' ? (
-              <MapView
-                style={styles.miniMap}
-                initialRegion={{
-                  latitude: destination.coordinates.latitude,
-                  longitude: destination.coordinates.longitude,
-                  latitudeDelta: 0.45,
-                  longitudeDelta: 0.45,
-                }}
-                scrollEnabled={false}
-                zoomEnabled={false}
-                rotateEnabled={false}
-                pitchEnabled={false}
-                pointerEvents="none"
-              >
-                <Marker
-                  coordinate={destination.coordinates}
-                  pinColor={colors.primary}
-                />
-              </MapView>
-            ) : null}
+            <MiniDestinationMap
+              coordinates={destination.coordinates}
+              title={`Mapa de ${destination.name}`}
+            />
 
             <Pressable
               onPress={() =>

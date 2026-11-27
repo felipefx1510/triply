@@ -1,6 +1,5 @@
 import { Feather } from '@expo/vector-icons';
 import { zodResolver } from '@hookform/resolvers/zod';
-import * as Haptics from 'expo-haptics';
 import React, { useCallback, useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import {
@@ -29,7 +28,7 @@ import { TripTopTabScreenProps } from '@/navigation/types';
 import { ActivityFormValues, activitySchema } from '@/schemas';
 import { colors, radii, spacing, typography } from '@/theme';
 import { Activity, ItineraryDay } from '@/types';
-import { formatDateShort } from '@/utils';
+import { formatDateShort, haptics } from '@/utils';
 
 interface ItinerarySection extends ItineraryDay {
   data: Activity[];
@@ -103,7 +102,7 @@ export function ItineraryScreen({
         location: values.location,
         description: values.description,
       });
-      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      await haptics.success();
       closeAddModal();
     } catch (error) {
       Alert.alert(
@@ -128,7 +127,7 @@ export function ItineraryScreen({
             style: 'destructive',
             onPress: async () => {
               await removeActivity(trip.id, dayNumber, activityId);
-              await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              await haptics.light();
             },
           },
         ],

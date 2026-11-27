@@ -1,6 +1,5 @@
 import { Feather } from '@expo/vector-icons';
 import { zodResolver } from '@hookform/resolvers/zod';
-import * as Haptics from 'expo-haptics';
 import React, { useCallback, useMemo } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import {
@@ -27,6 +26,7 @@ import { TripTopTabScreenProps } from '@/navigation/types';
 import { ChecklistItemFormValues, checklistItemSchema } from '@/schemas';
 import { colors, radii, spacing, typography } from '@/theme';
 import { ChecklistItem } from '@/types';
+import { haptics } from '@/utils';
 
 const ITEM_GAP = spacing.sm;
 
@@ -71,7 +71,7 @@ export function TripChecklistScreen({
     try {
       await addChecklistItem(trip.id, { label: values.label });
       reset({ label: '' });
-      await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      await haptics.light();
     } catch (error) {
       Alert.alert(
         'Erro ao adicionar item',
@@ -89,7 +89,7 @@ export function TripChecklistScreen({
     const updated = await addChecklistItemsBulk(trip.id, suggestions);
     const addedCount = updated.checklist.length - beforeCount;
 
-    await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    await haptics.success();
     if (addedCount === 0) {
       Alert.alert('Lista completa', 'Todas as sugestões para este destino já estão na sua mala.');
     }
@@ -100,7 +100,7 @@ export function TripChecklistScreen({
       if (!trip) {
         return;
       }
-      await Haptics.selectionAsync();
+      await haptics.selection();
       await toggleChecklistItem(trip.id, itemId);
     },
     [toggleChecklistItem, trip],
@@ -111,7 +111,7 @@ export function TripChecklistScreen({
       if (!trip) {
         return;
       }
-      await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      await haptics.light();
       await removeChecklistItem(trip.id, itemId);
     },
     [removeChecklistItem, trip],

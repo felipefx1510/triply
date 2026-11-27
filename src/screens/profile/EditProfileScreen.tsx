@@ -1,6 +1,5 @@
 import { Feather } from '@expo/vector-icons';
 import { zodResolver } from '@hookform/resolvers/zod';
-import * as Haptics from 'expo-haptics';
 import * as ImagePicker from 'expo-image-picker';
 import React, { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
@@ -18,6 +17,7 @@ import { AppStackScreenProps } from '@/navigation/types';
 import { ProfileFormValues, profileSchema } from '@/schemas';
 import { fileService } from '@/services';
 import { colors, radii, spacing, typography } from '@/theme';
+import { haptics } from '@/utils';
 
 export function EditProfileScreen({
   navigation,
@@ -71,7 +71,7 @@ export function EditProfileScreen({
           'avatar',
         );
         setAvatarUrl(savedUri);
-        await Haptics.selectionAsync();
+        await haptics.selection();
       }
     } catch {
       Alert.alert('Erro', 'Não foi possível selecionar a imagem.');
@@ -87,7 +87,7 @@ export function EditProfileScreen({
         email: values.email,
         avatarUrl,
       });
-      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      await haptics.success();
       navigation.goBack();
     } catch (error) {
       Alert.alert(

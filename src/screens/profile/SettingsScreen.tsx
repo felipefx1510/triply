@@ -1,5 +1,4 @@
 import { Feather } from '@expo/vector-icons';
-import * as Haptics from 'expo-haptics';
 import React, { useEffect, useState } from 'react';
 import {
   Alert,
@@ -17,6 +16,7 @@ import { useLocation, useNetworkStatus, useTrips } from '@/hooks';
 import { AppStackScreenProps } from '@/navigation/types';
 import { apiClient, notificationService, settingsService } from '@/services';
 import { colors, radii, spacing, typography } from '@/theme';
+import { haptics } from '@/utils';
 
 function InfoRow({ label, value }: { label: string; value: string }) {
   return (
@@ -53,7 +53,7 @@ export function SettingsScreen({ navigation }: AppStackScreenProps<'Settings'>) 
     if (!trimmed) {
       setApiStatus('idle');
       setApiStatusMessage('Modo 100% local ativado (AsyncStorage).');
-      await Haptics.selectionAsync();
+      await haptics.selection();
       return;
     }
 
@@ -64,7 +64,7 @@ export function SettingsScreen({ navigation }: AppStackScreenProps<'Settings'>) 
       setApiStatus('online');
       setApiStatusMessage(`Conectado a ${health.service} v${health.version}`);
       await refreshTrips();
-      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      await haptics.success();
     } catch (error) {
       setApiStatus('error');
       setApiStatusMessage(
@@ -72,7 +72,7 @@ export function SettingsScreen({ navigation }: AppStackScreenProps<'Settings'>) 
           ? error.message
           : 'Servidor inacessível. O app continuará funcionando offline.',
       );
-      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      await haptics.warning();
     } finally {
       setIsTestingApi(false);
     }
@@ -80,7 +80,7 @@ export function SettingsScreen({ navigation }: AppStackScreenProps<'Settings'>) 
 
   const handleToggleReminders = async (enabled: boolean) => {
     setRemindersEnabled(enabled);
-    await Haptics.selectionAsync();
+    await haptics.selection();
     await settingsService.updateSettings({ remindersEnabled: enabled });
 
     if (enabled) {
@@ -101,7 +101,7 @@ export function SettingsScreen({ navigation }: AppStackScreenProps<'Settings'>) 
     try {
       const scheduled = await notificationService.scheduleTestReminder();
       if (scheduled) {
-        await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        await haptics.success();
         Alert.alert(
           'Lembrete agendado',
           'Uma notificação de teste chegará em 2 segundos.',
@@ -128,7 +128,7 @@ export function SettingsScreen({ navigation }: AppStackScreenProps<'Settings'>) 
           style: 'destructive',
           onPress: async () => {
             await resetTripsToSeed();
-            await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+            await haptics.success();
             Alert.alert('Pronto', 'Viagens de demonstração restauradas.');
           },
         },

@@ -1,5 +1,4 @@
 import { Feather } from '@expo/vector-icons';
-import * as Haptics from 'expo-haptics';
 import React, { useMemo } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -8,7 +7,7 @@ import { useTripReminder, useTrips } from '@/hooks';
 import { AppStackScreenProps } from '@/navigation/types';
 import { TripFormValues } from '@/schemas';
 import { colors, radii, spacing, typography } from '@/theme';
-import { parseCurrencyInput } from '@/utils';
+import { haptics, parseCurrencyInput } from '@/utils';
 
 export function EditTripScreen({
   navigation,
@@ -61,7 +60,7 @@ export function EditTripScreen({
       });
 
       await scheduleForTrip(updated).catch(() => {});
-      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      await haptics.success();
       navigation.goBack();
     } catch (error) {
       Alert.alert(

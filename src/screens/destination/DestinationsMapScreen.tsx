@@ -1,41 +1,35 @@
 import { Feather } from '@expo/vector-icons';
-import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
   Linking,
-  Platform,
   Pressable,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
-import MapView, { Marker, Region } from 'react-native-maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Button, EmptyState, ScreenContainer } from '@/components';
+import { Button, DestinationMap } from '@/components';
 import { DESTINATIONS, getDestinationById } from '@/data';
 import { useLocation } from '@/hooks';
 import { AppStackScreenProps } from '@/navigation/types';
 import { colors, radii, shadows, spacing, typography } from '@/theme';
-import { Destination } from '@/types';
-import { calculateDistanceKm, formatCurrencyCompact, formatDistance } from '@/utils';
-
-const DEFAULT_REGION: Region = {
-  latitude: -15.7939,
-  longitude: -47.8828,
-  latitudeDelta: 34,
-  longitudeDelta: 34,
-};
+import { Coordinates, Destination } from '@/types';
+import {
+  calculateDistanceKm,
+  formatCurrencyCompact,
+  formatDistance,
+  haptics,
+} from '@/utils';
 
 export function DestinationsMapScreen({
   navigation,
   route,
 }: AppStackScreenProps<'DestinationsMap'>) {
   const insets = useSafeAreaInsets();
-  const mapRef = useRef<MapView>(null);
   const { coords, cityLabel, canAskAgain, isLoading, requestLocation } =
     useLocation(true);
 
@@ -45,46 +39,15 @@ export function DestinationsMapScreen({
 
   const [selectedDestination, setSelectedDestination] =
     useState<Destination | null>(focusedDestination ?? DESTINATIONS[0] ?? null);
-
-  const initialRegion = useMemo<Region>(() => {
-    if (focusedDestination) {
-      return {
-        latitude: focusedDestination.coordinates.latitude,
-        longitude: focusedDestination.coordinates.longitude,
-        latitudeDelta: 2.5,
-        longitudeDelta: 2.5,
-      };
-    }
-    return DEFAULT_REGION;
-  }, [focusedDestination]);
-
-  useEffect(() => {
-    if (focusedDestination && mapRef.current) {
-      mapRef.current.animateToRegion(
-        {
-          latitude: focusedDestination.coordinates.latitude,
-          longitude: focusedDestination.coordinates.longitude,
-          latitudeDelta: 2.5,
-          longitudeDelta: 2.5,
-        },
-        500,
-      );
-    }
-  }, [focusedDestination]);
+  const [focusCoords, setFocusCoords] = useState<Coordinates | null>(
+    focusedDestination?.coordinates ?? null,
+  );
 
   const handleCenterOnUser = async () => {
     const current = coords ?? (await requestLocation());
-    if (current && mapRef.current) {
-      await Haptics.selectionAsync();
-      mapRef.current.animateToRegion(
-        {
-          latitude: current.latitude,
-          longitude: current.longitude,
-          latitudeDelta: 1.5,
-          longitudeDelta: 1.5,
-        },
-        600,
-      );
+    if (current) {
+      await haptics.selection();
+      setFocusCoords(current);
       return;
     }
 
@@ -105,34 +68,11 @@ export function DestinationsMapScreen({
     );
   };
 
-  const handleSelectMarker = (destination: Destination) => {
+  const handleSelectDestination = (destination: Destination) => {
     setSelectedDestination(destination);
-    Haptics.selectionAsync().catch(() => {});
-    mapRef.current?.animateToRegion(
-      {
-        latitude: destination.coordinates.latitude,
-        longitude: destination.coordinates.longitude,
-        latitudeDelta: 3,
-        longitudeDelta: 3,
-      },
-      450,
-    );
+    setFocusCoords(destination.coordinates);
+    haptics.selection();
   };
-
-  if (Platform.OS === 'web') {
-    return (
-      <ScreenContainer padded edges={['top', 'bottom']} style={styles.webFallback}>
-        <EmptyState
-          icon="map"
-          title="Mapa nativo disponível no celular"
-          description="Abra o Triply no Expo Go (Android ou iOS) para explorar o mapa interativo com GPS."
-          actionLabel="Voltar"
-          onActionPress={() => navigation.goBack()}
-          style={styles.webFallback}
-        />
-      </ScreenContainer>
-    );
-  }
 
   const distanceText =
     coords && selectedDestination
@@ -143,28 +83,13 @@ export function DestinationsMapScreen({
 
   return (
     <View style={styles.root}>
-      <MapView
-        ref={mapRef}
-        style={StyleSheet.absoluteFill}
-        initialRegion={initialRegion}
-        showsUserLocation={Boolean(coords)}
-        showsMyLocationButton={false}
-      >
-        {DESTINATIONS.map((destination) => (
-          <Marker
-            key={destination.id}
-            coordinate={destination.coordinates}
-            title={destination.name}
-            description={destination.location}
-            pinColor={
-              selectedDestination?.id === destination.id
-                ? colors.primary
-                : colors.warning
-            }
-            onPress={() => handleSelectMarker(destination)}
-          />
-        ))}
-      </MapView>
+      <DestinationMap
+        destinations={DESTINATIONS}
+        selectedDestination={selectedDestination}
+        userCoords={coords}
+        focusCoords={focusCoords}
+        onSelectDestination={handleSelectDestination}
+      />
 
       <View
         style={[
@@ -184,7 +109,9 @@ export function DestinationsMapScreen({
         <View style={styles.titlePill}>
           <Feather name="compass" size={14} color={colors.primary} />
           <Text style={styles.titlePillText} numberOfLines={1}>
-            {cityLabel ? `Perto de ${cityLabel}` : `${DESTINATIONS.length} destinos no mapa`}
+            {cityLabel
+              ? `Perto de ${cityLabel}`
+              : `${DESTINATIONS.length} destinos no mapa`}
           </Text>
         </View>
 
@@ -274,9 +201,6 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
     backgroundColor: colors.background,
-  },
-  webFallback: {
-    flex: 1,
   },
   topOverlay: {
     position: 'absolute',
