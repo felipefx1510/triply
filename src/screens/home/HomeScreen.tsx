@@ -1,6 +1,13 @@
 import { Feather } from '@expo/vector-icons';
 import React, { useCallback, useMemo } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  FlatList,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 
 import {
   Avatar,
@@ -50,7 +57,7 @@ const getDestinationItemLayout = (
 
 export function HomeScreen({ navigation }: MainTabScreenProps<'Home'>) {
   const { user } = useAuth();
-  const { nextTrip, upcomingTrips } = useTrips();
+  const { nextTrip, upcomingTrips, isLoading, error, refreshTrips } = useTrips();
 
   const greeting = getGreeting();
   const firstName = getFirstName(user?.name ?? 'Viajante');
@@ -117,7 +124,28 @@ export function HomeScreen({ navigation }: MainTabScreenProps<'Home'>) {
           style={styles.searchBar}
         />
 
-        {nextTrip ? (
+        {error ? (
+          <View style={styles.errorCard}>
+            <View style={styles.errorHeader}>
+              <Feather name="alert-triangle" size={18} color={colors.danger} />
+              <Text style={styles.errorText}>{error}</Text>
+            </View>
+            <Button
+              title="Tentar novamente"
+              variant="outline"
+              size="sm"
+              leftIcon="refresh-cw"
+              onPress={refreshTrips}
+              loading={isLoading}
+              fullWidth
+            />
+          </View>
+        ) : isLoading && !nextTrip ? (
+          <View style={styles.loadingCard}>
+            <ActivityIndicator size="small" color={colors.primary} />
+            <Text style={styles.loadingText}>Sincronizando suas viagens...</Text>
+          </View>
+        ) : nextTrip ? (
           <NextTripCard
             trip={nextTrip}
             onPress={() =>
@@ -245,6 +273,37 @@ const styles = StyleSheet.create({
   },
   searchBar: {
     marginBottom: spacing.lg,
+  },
+  errorCard: {
+    backgroundColor: colors.dangerSoft,
+    borderRadius: radii.xl,
+    padding: spacing.lg,
+    gap: spacing.md,
+  },
+  errorHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  errorText: {
+    ...typography.caption,
+    color: colors.danger,
+    flex: 1,
+  },
+  loadingCard: {
+    backgroundColor: colors.surface,
+    borderRadius: radii.xxl,
+    padding: spacing.xl,
+    borderWidth: 1,
+    borderColor: colors.border,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.md,
+  },
+  loadingText: {
+    ...typography.bodySmall,
+    color: colors.textSecondary,
   },
   emptyHeroCard: {
     backgroundColor: colors.surface,

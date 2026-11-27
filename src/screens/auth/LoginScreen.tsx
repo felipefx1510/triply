@@ -17,11 +17,16 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button, FormTextField } from '@/components';
-import { DEMO_USER, LOGIN_HERO_IMAGE } from '@/data';
+import { LOGIN_HERO_IMAGE } from '@/data';
 import { useAuth } from '@/hooks';
 import { AuthStackScreenProps } from '@/navigation/types';
 import { LoginFormValues, loginSchema } from '@/schemas';
 import { colors, radii, shadows, spacing, typography } from '@/theme';
+
+const DEMO_CREDENTIALS = {
+  email: 'demo@triply.com',
+  password: '123456',
+};
 
 export function LoginScreen({ navigation }: AuthStackScreenProps<'Login'>) {
   const insets = useSafeAreaInsets();
@@ -56,8 +61,8 @@ export function LoginScreen({ navigation }: AuthStackScreenProps<'Login'>) {
 
   const handleFillDemo = () => {
     setAuthError(null);
-    setValue('email', DEMO_USER.email, { shouldValidate: true });
-    setValue('password', DEMO_USER.password, { shouldValidate: true });
+    setValue('email', DEMO_CREDENTIALS.email, { shouldValidate: true });
+    setValue('password', DEMO_CREDENTIALS.password, { shouldValidate: true });
   };
 
   return (
@@ -169,7 +174,7 @@ export function LoginScreen({ navigation }: AuthStackScreenProps<'Login'>) {
               <View style={styles.demoTextGroup}>
                 <Text style={styles.demoTitle}>Conta demonstração</Text>
                 <Text style={styles.demoSubtitle}>
-                  Toque para preencher ({DEMO_USER.email})
+                  Toque para preencher ({DEMO_CREDENTIALS.email})
                 </Text>
               </View>
               <Feather name="chevron-right" size={16} color={colors.primary} />

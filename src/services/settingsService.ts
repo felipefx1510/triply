@@ -2,14 +2,8 @@ import { AppSettings } from '@/types';
 
 import { storage, STORAGE_KEYS } from './storage';
 
-const ENV_API_URL =
-  typeof process !== 'undefined' && process.env?.EXPO_PUBLIC_API_URL
-    ? process.env.EXPO_PUBLIC_API_URL.trim()
-    : '';
-
 const DEFAULT_SETTINGS: AppSettings = {
   remindersEnabled: true,
-  apiBaseUrl: ENV_API_URL,
 };
 
 export const settingsService = {

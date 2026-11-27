@@ -15,6 +15,7 @@ export function ForgotPasswordScreen({
 }: AuthStackScreenProps<'ForgotPassword'>) {
   const { recoverPassword } = useAuth();
   const [sentEmail, setSentEmail] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   const {
     control,
@@ -28,8 +29,17 @@ export function ForgotPasswordScreen({
   });
 
   const onSubmit = async (values: ForgotPasswordFormValues) => {
-    await recoverPassword(values.email);
-    setSentEmail(values.email.trim());
+    setSubmitError(null);
+    try {
+      await recoverPassword(values.email);
+      setSentEmail(values.email.trim());
+    } catch (error) {
+      setSubmitError(
+        error instanceof Error
+          ? error.message
+          : 'Não foi possível enviar o link de recuperação. Tente novamente.',
+      );
+    }
   };
 
   return (
@@ -86,6 +96,13 @@ export function ForgotPasswordScreen({
           </View>
 
           <Card style={styles.formCard}>
+            {submitError ? (
+              <View style={styles.errorBanner}>
+                <Feather name="alert-triangle" size={16} color={colors.danger} />
+                <Text style={styles.errorBannerText}>{submitError}</Text>
+              </View>
+            ) : null}
+
             <View style={styles.form}>
               <FormTextField
                 control={control}
@@ -159,6 +176,21 @@ const styles = StyleSheet.create({
   },
   formCard: {
     padding: spacing.xl,
+  },
+  errorBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    backgroundColor: colors.dangerSoft,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm + 2,
+    borderRadius: radii.md,
+    marginBottom: spacing.md,
+  },
+  errorBannerText: {
+    ...typography.caption,
+    color: colors.danger,
+    flex: 1,
   },
   form: {
     gap: spacing.lg,

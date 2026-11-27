@@ -5,7 +5,12 @@ import {
   DestinationDetailsScreen,
   DestinationsMapScreen,
 } from '@/screens/destination';
-import { EditProfileScreen, SettingsScreen } from '@/screens/profile';
+import { TermsScreen } from '@/screens/legal';
+import {
+  DeleteAccountScreen,
+  EditProfileScreen,
+  SettingsScreen,
+} from '@/screens/profile';
 import {
   AddExpenseScreen,
   CameraScreen,
@@ -48,6 +53,8 @@ export function AppStack() {
         <Stack.Screen name="EditTrip" component={EditTripScreen} />
         <Stack.Screen name="AddExpense" component={AddExpenseScreen} />
         <Stack.Screen name="EditProfile" component={EditProfileScreen} />
+        <Stack.Screen name="Terms" component={TermsScreen} />
+        <Stack.Screen name="DeleteAccount" component={DeleteAccountScreen} />
       </Stack.Group>
 
       <Stack.Group

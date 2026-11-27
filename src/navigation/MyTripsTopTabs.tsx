@@ -1,6 +1,12 @@
 import { createMaterialTopTabNavigator } from '@react-navigation/material-top-tabs';
 import React, { useCallback } from 'react';
-import { FlatList, Platform, StyleSheet, View } from 'react-native';
+import {
+  ActivityIndicator,
+  FlatList,
+  Platform,
+  StyleSheet,
+  View,
+} from 'react-native';
 
 import { EmptyState, TripCard } from '@/components';
 import { useTrips } from '@/hooks';
@@ -20,7 +26,7 @@ function TripSeparator() {
 function UpcomingTripsTab({
   navigation,
 }: MyTripsTopTabScreenProps<'UpcomingTrips'>) {
-  const { upcomingTrips, isLoading, refreshTrips } = useTrips();
+  const { upcomingTrips, isLoading, error, refreshTrips } = useTrips();
 
   const handleOpenTrip = useCallback(
     (tripId: string) => {
@@ -55,20 +61,34 @@ function UpcomingTripsTab({
       ItemSeparatorComponent={TripSeparator}
       renderItem={renderItem}
       ListEmptyComponent={
-        <EmptyState
-          icon="briefcase"
-          title="Nenhuma viagem planejada"
-          description="Crie sua primeira viagem para organizar datas, orçamento e roteiro diário."
-          actionLabel="Planejar primeira viagem"
-          onActionPress={() => navigation.navigate('CreateTrip')}
-        />
+        error ? (
+          <EmptyState
+            icon="wifi-off"
+            title="Não foi possível carregar"
+            description={error}
+            actionLabel="Tentar novamente"
+            onActionPress={refreshTrips}
+          />
+        ) : isLoading ? (
+          <View style={styles.loadingBox}>
+            <ActivityIndicator size="large" color={colors.primary} />
+          </View>
+        ) : (
+          <EmptyState
+            icon="briefcase"
+            title="Nenhuma viagem planejada"
+            description="Crie sua primeira viagem para organizar datas, orçamento e roteiro diário."
+            actionLabel="Planejar primeira viagem"
+            onActionPress={() => navigation.navigate('CreateTrip')}
+          />
+        )
       }
     />
   );
 }
 
 function PastTripsTab({ navigation }: MyTripsTopTabScreenProps<'PastTrips'>) {
-  const { pastTrips, isLoading, refreshTrips } = useTrips();
+  const { pastTrips, isLoading, error, refreshTrips } = useTrips();
 
   const handleOpenTrip = useCallback(
     (tripId: string) => {
@@ -103,11 +123,25 @@ function PastTripsTab({ navigation }: MyTripsTopTabScreenProps<'PastTrips'>) {
       ItemSeparatorComponent={TripSeparator}
       renderItem={renderItem}
       ListEmptyComponent={
-        <EmptyState
-          icon="clock"
-          title="Nenhuma viagem passada"
-          description="Suas viagens concluídas aparecerão aqui como histórico de memórias."
-        />
+        error ? (
+          <EmptyState
+            icon="wifi-off"
+            title="Não foi possível carregar"
+            description={error}
+            actionLabel="Tentar novamente"
+            onActionPress={refreshTrips}
+          />
+        ) : isLoading ? (
+          <View style={styles.loadingBox}>
+            <ActivityIndicator size="large" color={colors.primary} />
+          </View>
+        ) : (
+          <EmptyState
+            icon="clock"
+            title="Nenhuma viagem passada"
+            description="Suas viagens concluídas aparecerão aqui como histórico de memórias."
+          />
+        )
       }
     />
   );
@@ -173,5 +207,11 @@ const styles = StyleSheet.create({
   },
   separator: {
     height: spacing.lg,
+  },
+  loadingBox: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: spacing.xxl,
   },
 });

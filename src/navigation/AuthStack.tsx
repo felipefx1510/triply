@@ -6,6 +6,7 @@ import {
   LoginScreen,
   RegisterScreen,
 } from '@/screens/auth';
+import { TermsScreen } from '@/screens/legal';
 import { colors } from '@/theme';
 
 import { AuthStackParamList } from './types';
@@ -25,6 +26,14 @@ export function AuthStack() {
       <Stack.Screen name="Login" component={LoginScreen} />
       <Stack.Screen name="Register" component={RegisterScreen} />
       <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />
+      <Stack.Screen
+        name="Terms"
+        component={TermsScreen}
+        options={{
+          presentation: 'modal',
+          animation: 'slide_from_bottom',
+        }}
+      />
     </Stack.Navigator>
   );
 }

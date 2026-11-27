@@ -1,10 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 export const STORAGE_KEYS = {
-  USERS: '@triply:users',
-  SESSION: '@triply:session',
-  TRIPS: '@triply:trips',
-  TRIPS_SEEDED: '@triply:trips_seeded',
   SETTINGS: '@triply:settings',
 } as const;
 

@@ -7,6 +7,7 @@ export type AuthStackParamList = {
   Login: undefined;
   Register: undefined;
   ForgotPassword: undefined;
+  Terms: undefined;
 };
 
 export type MyTripsTopTabParamList = {
@@ -37,8 +38,10 @@ export type AppStackParamList = {
   Settings: undefined;
   CreateTrip: { destinationId?: string } | undefined;
   EditTrip: { tripId: string };
-  AddExpense: { tripId: string };
+  AddExpense: { tripId: string; expenseId?: string };
   EditProfile: undefined;
+  Terms: undefined;
+  DeleteAccount: undefined;
   Camera: { mode: 'trip' | 'avatar'; tripId?: string };
 };
 

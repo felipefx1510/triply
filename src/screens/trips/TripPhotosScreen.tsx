@@ -10,9 +10,9 @@ import {
 } from 'react-native';
 
 import { Button, EmptyState, PhotoThumb, PhotoViewerModal } from '@/components';
-import { useLocation, useTrips } from '@/hooks';
+import { useAuth, useLocation, useTrips } from '@/hooks';
 import { TripTopTabScreenProps } from '@/navigation/types';
-import { fileService } from '@/services';
+import { photoService } from '@/services';
 import { colors, spacing, typography } from '@/theme';
 import { TripPhoto } from '@/types';
 import { haptics } from '@/utils';
@@ -25,6 +25,7 @@ export function TripPhotosScreen({
   route,
 }: TripTopTabScreenProps<'PhotosTab'>) {
   const { width } = useWindowDimensions();
+  const { user } = useAuth();
   const { getTripById, addPhoto, removePhoto } = useTrips();
   const { coords } = useLocation(true);
   const trip = getTripById(route.params.tripId);
@@ -71,26 +72,33 @@ export function TripPhotosScreen({
         quality: 0.8,
       });
 
-      if (result.canceled || !result.assets?.[0]?.uri) {
+      if (result.canceled || !result.assets?.[0]?.uri || !user) {
         return;
       }
 
-      const savedUri = await fileService.persistLocalImage(
+      const uploaded = await photoService.uploadTripPhoto(
+        user.id,
+        trip.id,
         result.assets[0].uri,
-        'trip',
       );
       await addPhoto(trip.id, {
-        uri: savedUri,
+        uri: uploaded.signedUrl,
+        storagePath: uploaded.storagePath,
         latitude: coords?.latitude,
         longitude: coords?.longitude,
       });
       await haptics.success();
-    } catch {
-      Alert.alert('Erro', 'Não foi possível importar a imagem da galeria.');
+    } catch (error) {
+      Alert.alert(
+        'Erro ao enviar foto',
+        error instanceof Error
+          ? error.message
+          : 'Não foi possível importar a imagem da galeria.',
+      );
     } finally {
       setIsImporting(false);
     }
-  }, [addPhoto, coords, isImporting, trip]);
+  }, [addPhoto, coords, isImporting, trip, user]);
 
   const handleDeletePhoto = useCallback(
     (photo: TripPhoto) => {
@@ -106,10 +114,17 @@ export function TripPhotosScreen({
             text: 'Excluir',
             style: 'destructive',
             onPress: async () => {
-              setSelectedPhoto(null);
-              await removePhoto(trip.id, photo.id);
-              fileService.deleteLocalImage(photo.uri);
-              await haptics.light();
+              try {
+                setSelectedPhoto(null);
+                await removePhoto(trip.id, photo.id);
+                await photoService.deleteTripPhoto(photo.storagePath);
+                await haptics.light();
+              } catch (error) {
+                Alert.alert(
+                  'Erro ao excluir foto',
+                  error instanceof Error ? error.message : 'Tente novamente.',
+                );
+              }
             },
           },
         ],

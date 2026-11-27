@@ -7,74 +7,87 @@ import {
   StyleSheet,
   Switch,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 
 import { Button, Card, ScreenContainer } from '@/components';
-import { useLocation, useNetworkStatus, useTrips } from '@/hooks';
+import { TERMS_VERSION } from '@/data';
+import { useAuth, useLocation, useNetworkStatus, useTrips } from '@/hooks';
+import { isSupabaseConfigured, supabase, SUPABASE_PROJECT_URL } from '@/lib/supabase';
 import { AppStackScreenProps } from '@/navigation/types';
-import { apiClient, notificationService, settingsService } from '@/services';
+import { notificationService, settingsService } from '@/services';
 import { colors, radii, spacing, typography } from '@/theme';
-import { haptics } from '@/utils';
+import { haptics, mapSupabaseError } from '@/utils';
 
 function InfoRow({ label, value }: { label: string; value: string }) {
   return (
     <View style={styles.infoRow}>
       <Text style={styles.infoLabel}>{label}</Text>
-      <Text style={styles.infoValue}>{value}</Text>
+      <Text style={styles.infoValue} numberOfLines={1}>
+        {value}
+      </Text>
     </View>
   );
 }
 
+function getProjectHost(url: string): string {
+  try {
+    return new URL(url).host;
+  } catch {
+    return 'Não configurado';
+  }
+}
+
 export function SettingsScreen({ navigation }: AppStackScreenProps<'Settings'>) {
+  const { user } = useAuth();
   const network = useNetworkStatus();
   const location = useLocation(false);
-  const { resetTripsToSeed, refreshTrips } = useTrips();
+  const { trips, refreshTrips } = useTrips();
 
   const [remindersEnabled, setRemindersEnabled] = useState(true);
   const [isTestingNotification, setIsTestingNotification] = useState(false);
-  const [apiBaseUrl, setApiBaseUrl] = useState('');
-  const [apiStatus, setApiStatus] = useState<'idle' | 'online' | 'error'>('idle');
-  const [apiStatusMessage, setApiStatusMessage] = useState<string | null>(null);
-  const [isTestingApi, setIsTestingApi] = useState(false);
+  const [syncStatus, setSyncStatus] = useState<'idle' | 'online' | 'error'>('idle');
+  const [syncMessage, setSyncMessage] = useState<string | null>(null);
+  const [isTestingSync, setIsTestingSync] = useState(false);
 
   useEffect(() => {
     settingsService.getSettings().then((settings) => {
       setRemindersEnabled(settings.remindersEnabled);
-      setApiBaseUrl(settings.apiBaseUrl);
     });
   }, []);
 
-  const handleSaveAndTestApi = async () => {
-    const trimmed = apiBaseUrl.trim();
-    await settingsService.updateSettings({ apiBaseUrl: trimmed });
-
-    if (!trimmed) {
-      setApiStatus('idle');
-      setApiStatusMessage('Modo 100% local ativado (AsyncStorage).');
-      await haptics.selection();
+  const handleTestBackendSync = async () => {
+    if (!isSupabaseConfigured) {
+      setSyncStatus('error');
+      setSyncMessage('Configure o arquivo .env com a URL e a chave do Supabase.');
+      await haptics.warning();
       return;
     }
 
-    setIsTestingApi(true);
-    setApiStatusMessage(null);
+    setIsTestingSync(true);
+    setSyncMessage(null);
     try {
-      const health = await apiClient.checkHealth(trimmed);
-      setApiStatus('online');
-      setApiStatusMessage(`Conectado a ${health.service} v${health.version}`);
+      const { error } = await supabase
+        .from('profiles')
+        .select('id')
+        .limit(1);
+
+      if (error) {
+        throw error;
+      }
+
       await refreshTrips();
+      setSyncStatus('online');
+      setSyncMessage('Sincronizado com o PostgreSQL do Supabase.');
       await haptics.success();
     } catch (error) {
-      setApiStatus('error');
-      setApiStatusMessage(
-        error instanceof Error
-          ? error.message
-          : 'Servidor inacessível. O app continuará funcionando offline.',
+      setSyncStatus('error');
+      setSyncMessage(
+        mapSupabaseError(error, 'Não foi possível conectar ao servidor Supabase.'),
       );
       await haptics.warning();
     } finally {
-      setIsTestingApi(false);
+      setIsTestingSync(false);
     }
   };
 
@@ -117,24 +130,7 @@ export function SettingsScreen({ navigation }: AppStackScreenProps<'Settings'>) 
     }
   };
 
-  const handleResetDemoData = () => {
-    Alert.alert(
-      'Restaurar dados iniciais',
-      'Isso substituirá suas viagens atuais pelas viagens de demonstração do Triply. Deseja continuar?',
-      [
-        { text: 'Cancelar', style: 'cancel' },
-        {
-          text: 'Restaurar',
-          style: 'destructive',
-          onPress: async () => {
-            await resetTripsToSeed();
-            await haptics.success();
-            Alert.alert('Pronto', 'Viagens de demonstração restauradas.');
-          },
-        },
-      ],
-    );
-  };
+  const backendOnline = isSupabaseConfigured && !network.isOffline && syncStatus !== 'error';
 
   return (
     <ScreenContainer
@@ -155,6 +151,68 @@ export function SettingsScreen({ navigation }: AppStackScreenProps<'Settings'>) 
         </Pressable>
         <Text style={styles.title}>Configurações</Text>
       </View>
+
+      <Card style={styles.card}>
+        <View style={styles.cardHeader}>
+          <View style={styles.cardTitleRow}>
+            <View style={styles.iconCircle}>
+              <Feather name="cloud" size={18} color={colors.primary} />
+            </View>
+            <View style={styles.flexOne}>
+              <Text style={styles.cardTitle}>Back-end em nuvem</Text>
+              <Text style={styles.cardSubtitle}>
+                Supabase (PostgreSQL, Auth e Storage)
+              </Text>
+            </View>
+          </View>
+
+          <View
+            style={[
+              styles.statusPill,
+              backendOnline ? styles.statusOnline : styles.statusOffline,
+            ]}
+          >
+            <Text
+              style={[
+                styles.statusText,
+                backendOnline ? styles.statusTextOnline : styles.statusTextOffline,
+              ]}
+            >
+              {backendOnline ? 'Conectado' : 'Indisponível'}
+            </Text>
+          </View>
+        </View>
+
+        <View style={styles.infoList}>
+          <InfoRow label="Conta ativa" value={user?.email ?? 'Não autenticado'} />
+          <InfoRow label="Projeto" value={getProjectHost(SUPABASE_PROJECT_URL)} />
+          <InfoRow
+            label="Viagens sincronizadas"
+            value={`${trips.length} ${trips.length === 1 ? 'viagem' : 'viagens'}`}
+          />
+        </View>
+
+        {syncMessage ? (
+          <Text
+            style={[
+              styles.syncMessage,
+              syncStatus === 'error' && styles.syncMessageError,
+            ]}
+          >
+            {syncMessage}
+          </Text>
+        ) : null}
+
+        <Button
+          title="Testar conexão e sincronizar"
+          variant="secondary"
+          size="sm"
+          leftIcon="refresh-cw"
+          onPress={handleTestBackendSync}
+          loading={isTestingSync}
+          fullWidth
+        />
+      </Card>
 
       <Card style={styles.card}>
         <View style={styles.cardHeader}>
@@ -297,92 +355,55 @@ export function SettingsScreen({ navigation }: AppStackScreenProps<'Settings'>) 
       </Card>
 
       <Card style={styles.card}>
-        <View style={styles.cardHeader}>
-          <View style={styles.cardTitleRow}>
-            <View style={styles.iconCircle}>
-              <Feather name="server" size={18} color={colors.primary} />
-            </View>
-            <View style={styles.flexOne}>
-              <Text style={styles.cardTitle}>Servidor Back-end (REST)</Text>
-              <Text style={styles.cardSubtitle}>
-                Opcional — sincroniza viagens com fallback offline
-              </Text>
-            </View>
+        <View style={styles.cardTitleRow}>
+          <View style={styles.iconCircle}>
+            <Feather name="shield" size={18} color={colors.primary} />
           </View>
-
-          {apiStatus !== 'idle' ? (
-            <View
-              style={[
-                styles.statusPill,
-                apiStatus === 'online' ? styles.statusOnline : styles.statusOffline,
-              ]}
-            >
-              <Text
-                style={[
-                  styles.statusText,
-                  apiStatus === 'online'
-                    ? styles.statusTextOnline
-                    : styles.statusTextOffline,
-                ]}
-              >
-                {apiStatus === 'online' ? 'Conectado' : 'Offline'}
-              </Text>
-            </View>
-          ) : null}
+          <View style={styles.flexOne}>
+            <Text style={styles.cardTitle}>Privacidade e LGPD</Text>
+            <Text style={styles.cardSubtitle}>
+              Transparência sobre armazenamento no Supabase
+            </Text>
+          </View>
         </View>
 
-        <TextInput
-          value={apiBaseUrl}
-          onChangeText={setApiBaseUrl}
-          placeholder="Ex.: http://192.168.0.10:3333"
-          placeholderTextColor={colors.textSecondary}
-          autoCapitalize="none"
-          autoCorrect={false}
-          keyboardType="url"
-          style={styles.urlInput}
-        />
-
-        {apiStatusMessage ? (
-          <Text
-            style={[
-              styles.apiMessage,
-              apiStatus === 'error' && styles.apiMessageError,
-            ]}
-          >
-            {apiStatusMessage}
-          </Text>
-        ) : null}
+        <View style={styles.infoList}>
+          <InfoRow label="Versão aceita" value={`v${user?.termsVersion ?? TERMS_VERSION}`} />
+          <InfoRow
+            label="Armazenamento"
+            value="Supabase (PostgreSQL + Storage)"
+          />
+        </View>
 
         <Button
-          title={apiBaseUrl.trim() ? 'Salvar e testar conexão' : 'Usar modo local'}
-          variant="secondary"
+          title="Ler Termos de Uso e Privacidade"
+          variant="outline"
           size="sm"
-          leftIcon="cloud"
-          onPress={handleSaveAndTestApi}
-          loading={isTestingApi}
+          leftIcon="file-text"
+          onPress={() => navigation.navigate('Terms')}
           fullWidth
         />
       </Card>
 
-      <Card style={styles.card}>
+      <Card style={[styles.card, styles.dangerCard]}>
         <View style={styles.cardTitleRow}>
-          <View style={styles.iconCircle}>
-            <Feather name="database" size={18} color={colors.primary} />
+          <View style={[styles.iconCircle, styles.dangerIconCircle]}>
+            <Feather name="trash-2" size={18} color={colors.danger} />
           </View>
           <View style={styles.flexOne}>
-            <Text style={styles.cardTitle}>Dados locais</Text>
+            <Text style={[styles.cardTitle, styles.dangerTitle]}>Zona de perigo</Text>
             <Text style={styles.cardSubtitle}>
-              Armazenamento offline via AsyncStorage e FileSystem
+              Eliminação definitiva da conta e dos seus dados (LGPD)
             </Text>
           </View>
         </View>
 
         <Button
-          title="Restaurar viagens de demonstração"
+          title="Excluir minha conta"
           variant="danger"
           size="sm"
-          leftIcon="rotate-ccw"
-          onPress={handleResetDemoData}
+          leftIcon="user-x"
+          onPress={() => navigation.navigate('DeleteAccount')}
           fullWidth
         />
       </Card>
@@ -496,6 +517,8 @@ const styles = StyleSheet.create({
   infoValue: {
     ...typography.caption,
     color: colors.text,
+    flexShrink: 1,
+    textAlign: 'right',
   },
   switchRow: {
     flexDirection: 'row',
@@ -503,21 +526,20 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: spacing.md,
   },
-  urlInput: {
-    height: 46,
-    borderRadius: radii.md,
-    borderWidth: 1.5,
-    borderColor: colors.border,
-    backgroundColor: colors.background,
-    paddingHorizontal: spacing.md,
-    ...typography.bodySmall,
-    color: colors.text,
-  },
-  apiMessage: {
+  syncMessage: {
     ...typography.caption,
     color: colors.success,
   },
-  apiMessageError: {
+  syncMessageError: {
+    color: colors.danger,
+  },
+  dangerCard: {
+    borderColor: colors.dangerSoft,
+  },
+  dangerIconCircle: {
+    backgroundColor: colors.dangerSoft,
+  },
+  dangerTitle: {
     color: colors.danger,
   },
   version: {

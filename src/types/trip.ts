@@ -32,6 +32,7 @@ export interface Expense {
 }
 
 export type CreateExpenseInput = Omit<Expense, 'id'>;
+export type UpdateExpenseInput = Partial<CreateExpenseInput>;
 
 export interface ChecklistItem {
   id: string;
@@ -49,6 +50,7 @@ export interface CreateChecklistItemInput {
 export interface TripPhoto {
   id: string;
   uri: string;
+  storagePath?: string;
   createdAt: string;
   latitude?: number;
   longitude?: number;
@@ -57,6 +59,7 @@ export interface TripPhoto {
 
 export interface CreateTripPhotoInput {
   uri: string;
+  storagePath?: string;
   createdAt?: string;
   latitude?: number;
   longitude?: number;

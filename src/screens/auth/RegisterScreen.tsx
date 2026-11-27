@@ -1,10 +1,11 @@
 import { Feather } from '@expo/vector-icons';
 import { zodResolver } from '@hookform/resolvers/zod';
 import React, { useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Button, Card, FormTextField, ScreenContainer } from '@/components';
+import { TERMS_VERSION } from '@/data';
 import { useAuth } from '@/hooks';
 import { AuthStackScreenProps } from '@/navigation/types';
 import { RegisterFormValues, registerSchema } from '@/schemas';
@@ -25,6 +26,7 @@ export function RegisterScreen({ navigation }: AuthStackScreenProps<'Register'>)
       email: '',
       password: '',
       confirmPassword: '',
+      acceptTerms: false,
     },
   });
 
@@ -35,6 +37,8 @@ export function RegisterScreen({ navigation }: AuthStackScreenProps<'Register'>)
         name: values.name,
         email: values.email,
         password: values.password,
+        termsAcceptedAt: new Date().toISOString(),
+        termsVersion: TERMS_VERSION,
       });
     } catch (error) {
       setSubmitError(
@@ -130,6 +134,48 @@ export function RegisterScreen({ navigation }: AuthStackScreenProps<'Register'>)
             autoComplete="new-password"
           />
 
+          <Controller
+            control={control}
+            name="acceptTerms"
+            render={({ field: { value, onChange }, fieldState: { error } }) => (
+              <View style={styles.termsBlock}>
+                <View style={styles.termsRow}>
+                  <Pressable
+                    onPress={() => onChange(!value)}
+                    hitSlop={8}
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked: value }}
+                    accessibilityLabel="Aceitar termos de uso e privacidade"
+                    style={[
+                      styles.checkbox,
+                      value && styles.checkboxChecked,
+                      error && !value && styles.checkboxError,
+                    ]}
+                  >
+                    {value ? (
+                      <Feather name="check" size={14} color={colors.white} />
+                    ) : null}
+                  </Pressable>
+
+                  <Text style={styles.termsText}>
+                    Li e concordo com os{' '}
+                    <Text
+                      onPress={() => navigation.navigate('Terms')}
+                      style={styles.termsLink}
+                    >
+                      Termos de Uso e Política de Privacidade (LGPD)
+                    </Text>{' '}
+                    sobre o armazenamento dos meus dados no Supabase.
+                  </Text>
+                </View>
+
+                {error?.message ? (
+                  <Text style={styles.termsError}>{error.message}</Text>
+                ) : null}
+              </View>
+            )}
+          />
+
           <Button
             title="Cadastrar"
             onPress={handleSubmit(onSubmit)}
@@ -222,6 +268,48 @@ const styles = StyleSheet.create({
   },
   form: {
     gap: spacing.md,
+  },
+  termsBlock: {
+    gap: spacing.xs,
+    marginTop: spacing.xs,
+  },
+  termsRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.sm + 2,
+  },
+  checkbox: {
+    width: 22,
+    height: 22,
+    borderRadius: 6,
+    borderWidth: 1.5,
+    borderColor: colors.border,
+    backgroundColor: colors.background,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 2,
+  },
+  checkboxChecked: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+  },
+  checkboxError: {
+    borderColor: colors.danger,
+  },
+  termsText: {
+    ...typography.caption,
+    color: colors.textSecondary,
+    flex: 1,
+    lineHeight: 18,
+  },
+  termsLink: {
+    ...typography.caption,
+    color: colors.primary,
+    textDecorationLine: 'underline',
+  },
+  termsError: {
+    ...typography.caption,
+    color: colors.danger,
   },
   submitButton: {
     marginTop: spacing.xs,

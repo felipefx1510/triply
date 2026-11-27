@@ -16,9 +16,10 @@ import {
   CreateTripInput,
   CreateTripPhotoInput,
   Trip,
+  UpdateExpenseInput,
   UpdateTripInput,
 } from '@/types';
-import { isTripPast } from '@/utils';
+import { isTripPast, mapSupabaseError } from '@/utils';
 
 import { AuthContext } from './AuthContext';
 
@@ -28,6 +29,7 @@ export interface TripsContextData {
   pastTrips: Trip[];
   nextTrip: Trip | null;
   isLoading: boolean;
+  error: string | null;
   refreshTrips: () => Promise<void>;
   getTripById: (tripId: string) => Trip | undefined;
   createTrip: (input: CreateTripInput) => Promise<Trip>;
@@ -44,6 +46,11 @@ export interface TripsContextData {
     activityId: string,
   ) => Promise<Trip>;
   addExpense: (tripId: string, input: CreateExpenseInput) => Promise<Trip>;
+  updateExpense: (
+    tripId: string,
+    expenseId: string,
+    input: UpdateExpenseInput,
+  ) => Promise<Trip>;
   removeExpense: (tripId: string, expenseId: string) => Promise<Trip>;
   addChecklistItem: (
     tripId: string,
@@ -58,7 +65,6 @@ export interface TripsContextData {
     tripId: string,
     notificationId?: string,
   ) => Promise<Trip>;
-  resetTripsToSeed: () => Promise<void>;
 }
 
 export const TripsContext = createContext<TripsContextData | undefined>(undefined);
@@ -76,6 +82,7 @@ export function TripsProvider({ children }: TripsProviderProps) {
   const { user } = authContext;
   const [trips, setTrips] = useState<Trip[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const requestIdRef = useRef(0);
 
   const replaceTrip = useCallback((updated: Trip) => {
@@ -91,15 +98,23 @@ export function TripsProvider({ children }: TripsProviderProps) {
 
     if (!user) {
       setTrips([]);
+      setError(null);
       setIsLoading(false);
       return;
     }
 
     setIsLoading(true);
+    setError(null);
     try {
       const userTrips = await tripService.getTripsByUser(user.id);
       if (requestIdRef.current === requestId) {
         setTrips(userTrips);
+      }
+    } catch (err) {
+      if (requestIdRef.current === requestId) {
+        setError(
+          mapSupabaseError(err, 'Não foi possível carregar suas viagens.'),
+        );
       }
     } finally {
       if (requestIdRef.current === requestId) {
@@ -196,6 +211,23 @@ export function TripsProvider({ children }: TripsProviderProps) {
         throw new Error('Faça login para registrar gastos.');
       }
       const updated = await tripService.addExpense(user.id, tripId, input);
+      replaceTrip(updated);
+      return updated;
+    },
+    [user, replaceTrip],
+  );
+
+  const updateExpense = useCallback(
+    async (tripId: string, expenseId: string, input: UpdateExpenseInput) => {
+      if (!user) {
+        throw new Error('Faça login para editar gastos.');
+      }
+      const updated = await tripService.updateExpense(
+        user.id,
+        tripId,
+        expenseId,
+        input,
+      );
       replaceTrip(updated);
       return updated;
     },
@@ -314,11 +346,6 @@ export function TripsProvider({ children }: TripsProviderProps) {
     [user, replaceTrip],
   );
 
-  const resetTripsToSeed = useCallback(async () => {
-    await tripService.resetTripsToSeed();
-    await refreshTrips();
-  }, [refreshTrips]);
-
   const upcomingTrips = useMemo(
     () =>
       trips
@@ -344,6 +371,7 @@ export function TripsProvider({ children }: TripsProviderProps) {
       pastTrips,
       nextTrip,
       isLoading,
+      error,
       refreshTrips,
       getTripById,
       createTrip,
@@ -352,6 +380,7 @@ export function TripsProvider({ children }: TripsProviderProps) {
       addActivity,
       removeActivity,
       addExpense,
+      updateExpense,
       removeExpense,
       addChecklistItem,
       addChecklistItemsBulk,
@@ -360,7 +389,6 @@ export function TripsProvider({ children }: TripsProviderProps) {
       addPhoto,
       removePhoto,
       setTripNotificationId,
-      resetTripsToSeed,
     }),
     [
       trips,
@@ -368,6 +396,7 @@ export function TripsProvider({ children }: TripsProviderProps) {
       pastTrips,
       nextTrip,
       isLoading,
+      error,
       refreshTrips,
       getTripById,
       createTrip,
@@ -376,6 +405,7 @@ export function TripsProvider({ children }: TripsProviderProps) {
       addActivity,
       removeActivity,
       addExpense,
+      updateExpense,
       removeExpense,
       addChecklistItem,
       addChecklistItemsBulk,
@@ -384,7 +414,6 @@ export function TripsProvider({ children }: TripsProviderProps) {
       addPhoto,
       removePhoto,
       setTripNotificationId,
-      resetTripsToSeed,
     ],
   );
 

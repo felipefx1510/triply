@@ -69,8 +69,15 @@ export function TripExpensesScreen({
             text: 'Remover',
             style: 'destructive',
             onPress: async () => {
-              await removeExpense(trip.id, expenseId);
-              await haptics.light();
+              try {
+                await removeExpense(trip.id, expenseId);
+                await haptics.light();
+              } catch (error) {
+                Alert.alert(
+                  'Erro ao remover gasto',
+                  error instanceof Error ? error.message : 'Tente novamente.',
+                );
+              }
             },
           },
         ],
@@ -79,11 +86,28 @@ export function TripExpensesScreen({
     [removeExpense, trip],
   );
 
+  const handleEditExpense = useCallback(
+    (expense: Expense) => {
+      if (!trip) {
+        return;
+      }
+      navigation.navigate('AddExpense', {
+        tripId: trip.id,
+        expenseId: expense.id,
+      });
+    },
+    [navigation, trip],
+  );
+
   const renderItem = useCallback(
     ({ item }: { item: Expense }) => (
-      <ExpenseItem expense={item} onRemove={handleRemoveExpense} />
+      <ExpenseItem
+        expense={item}
+        onEdit={handleEditExpense}
+        onRemove={handleRemoveExpense}
+      />
     ),
-    [handleRemoveExpense],
+    [handleEditExpense, handleRemoveExpense],
   );
 
   const keyExtractor = useCallback((item: Expense) => item.id, []);

@@ -1,215 +1,257 @@
-import { DEMO_USER } from '@/data';
+import type { User as SupabaseUser } from '@supabase/supabase-js';
+
+import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 import {
   AuthUser,
   LoginCredentials,
   RegisterData,
   UpdateProfileInput,
-  User,
 } from '@/types';
-import { generateId } from '@/utils';
+import { mapSupabaseError } from '@/utils';
 
-import { apiClient } from './apiClient';
-import { storage, STORAGE_KEYS } from './storage';
+import { isLocalImageUri, photoService } from './photoService';
 
-function toAuthUser(user: User): AuthUser {
-  const { password: _password, ...safeUser } = user;
-  return safeUser;
+interface ProfileRow {
+  id: string;
+  name: string;
+  avatar_url: string | null;
+  terms_accepted_at: string | null;
+  terms_version: string | null;
+  created_at: string;
 }
 
 function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
 }
 
-function isHttpBusinessError(error: unknown): boolean {
-  return (
-    typeof error === 'object' &&
-    error !== null &&
-    'status' in error &&
-    typeof (error as { status?: number }).status === 'number'
-  );
+function ensureConfigured(): void {
+  if (!isSupabaseConfigured) {
+    throw new Error(
+      'Supabase não configurado. Preencha EXPO_PUBLIC_SUPABASE_URL e EXPO_PUBLIC_SUPABASE_ANON_KEY no arquivo .env.',
+    );
+  }
 }
 
-async function getStoredUsers(): Promise<User[]> {
-  const users = await storage.getItem<User[]>(STORAGE_KEYS.USERS);
-  if (users && users.length > 0) {
-    return users;
+async function fetchOrCreateProfile(supaUser: SupabaseUser): Promise<AuthUser> {
+  const email = supaUser.email ?? '';
+  const metadataName =
+    typeof supaUser.user_metadata?.name === 'string'
+      ? supaUser.user_metadata.name.trim()
+      : '';
+  const fallbackName = metadataName || email.split('@')[0] || 'Viajante';
+
+  const { data: profile, error } = await supabase
+    .from('profiles')
+    .select('id, name, avatar_url, terms_accepted_at, terms_version, created_at')
+    .eq('id', supaUser.id)
+    .maybeSingle<ProfileRow>();
+
+  if (error) {
+    throw new Error(
+      mapSupabaseError(error, 'Não foi possível carregar os dados do seu perfil.'),
+    );
   }
 
-  const initialUsers = [DEMO_USER];
-  await storage.setItem(STORAGE_KEYS.USERS, initialUsers);
-  return initialUsers;
+  if (!profile) {
+    const termsAcceptedAt =
+      typeof supaUser.user_metadata?.terms_accepted_at === 'string'
+        ? supaUser.user_metadata.terms_accepted_at
+        : null;
+    const termsVersion =
+      typeof supaUser.user_metadata?.terms_version === 'string'
+        ? supaUser.user_metadata.terms_version
+        : null;
+
+    const { data: created, error: insertError } = await supabase
+      .from('profiles')
+      .upsert({
+        id: supaUser.id,
+        name: fallbackName,
+        terms_accepted_at: termsAcceptedAt,
+        terms_version: termsVersion,
+      })
+      .select('id, name, avatar_url, terms_accepted_at, terms_version, created_at')
+      .single<ProfileRow>();
+
+    if (insertError) {
+      return {
+        id: supaUser.id,
+        name: fallbackName,
+        email,
+        createdAt: supaUser.created_at ?? new Date().toISOString(),
+      };
+    }
+
+    return {
+      id: created.id,
+      name: created.name,
+      email,
+      avatarUrl: created.avatar_url ?? undefined,
+      termsAcceptedAt: created.terms_accepted_at ?? undefined,
+      termsVersion: created.terms_version ?? undefined,
+      createdAt: created.created_at,
+    };
+  }
+
+  const signedAvatarUrl = await photoService.getSignedAvatarUrl(profile.avatar_url);
+
+  return {
+    id: profile.id,
+    name: profile.name || fallbackName,
+    email,
+    avatarUrl: signedAvatarUrl,
+    termsAcceptedAt: profile.terms_accepted_at ?? undefined,
+    termsVersion: profile.terms_version ?? undefined,
+    createdAt: profile.created_at || supaUser.created_at || new Date().toISOString(),
+  };
 }
 
 export const authService = {
-  async initialize(): Promise<void> {
-    await getStoredUsers();
+  async getSession(): Promise<AuthUser | null> {
+    if (!isSupabaseConfigured) {
+      return null;
+    }
+
+    const { data, error } = await supabase.auth.getSession();
+    if (error || !data.session?.user) {
+      return null;
+    }
+
+    return fetchOrCreateProfile(data.session.user);
   },
 
-  async getSession(): Promise<AuthUser | null> {
-    return storage.getItem<AuthUser>(STORAGE_KEYS.SESSION);
+  async getProfileFromUser(supaUser: SupabaseUser): Promise<AuthUser> {
+    return fetchOrCreateProfile(supaUser);
   },
 
   async login(credentials: LoginCredentials): Promise<AuthUser> {
-    const normalizedEmail = normalizeEmail(credentials.email);
+    ensureConfigured();
+    const email = normalizeEmail(credentials.email);
 
-    try {
-      const remote = await apiClient.request<{ user: AuthUser }>('/auth/login', {
-        method: 'POST',
-        body: JSON.stringify({
-          email: normalizedEmail,
-          password: credentials.password,
-        }),
-      });
-      if (remote?.user) {
-        await storage.setItem(STORAGE_KEYS.SESSION, remote.user);
-        return remote.user;
-      }
-    } catch (error) {
-      if (isHttpBusinessError(error)) {
-        throw error;
-      }
-      // Fallback automático para autenticação offline caso servidor esteja indisponível
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email,
+      password: credentials.password,
+    });
+
+    if (error || !data.user) {
+      throw new Error(mapSupabaseError(error, 'E-mail ou senha incorretos.'));
     }
 
-    const users = await getStoredUsers();
-    const found = users.find(
-      (user) =>
-        normalizeEmail(user.email) === normalizedEmail &&
-        user.password === credentials.password,
-    );
-
-    if (!found) {
-      throw new Error('E-mail ou senha incorretos.');
-    }
-
-    const authUser = toAuthUser(found);
-    await storage.setItem(STORAGE_KEYS.SESSION, authUser);
-    return authUser;
+    return fetchOrCreateProfile(data.user);
   },
 
   async register(data: RegisterData): Promise<AuthUser> {
-    const normalizedEmail = normalizeEmail(data.email);
+    ensureConfigured();
+    const email = normalizeEmail(data.email);
+    const name = data.name.trim();
 
-    try {
-      const remote = await apiClient.request<{ user: AuthUser }>('/auth/register', {
-        method: 'POST',
-        body: JSON.stringify({
-          name: data.name.trim(),
-          email: normalizedEmail,
-          password: data.password,
-        }),
-      });
-      if (remote?.user) {
-        await storage.setItem(STORAGE_KEYS.SESSION, remote.user);
-        return remote.user;
-      }
-    } catch (error) {
-      if (isHttpBusinessError(error)) {
-        throw error;
-      }
-      // Fallback offline
+    const { data: signUpData, error } = await supabase.auth.signUp({
+      email,
+      password: data.password,
+      options: {
+        data: {
+          name,
+          ...(data.termsAcceptedAt
+            ? { terms_accepted_at: data.termsAcceptedAt }
+            : {}),
+          ...(data.termsVersion ? { terms_version: data.termsVersion } : {}),
+        },
+      },
+    });
+
+    if (error || !signUpData.user) {
+      throw new Error(
+        mapSupabaseError(error, 'Não foi possível criar sua conta. Tente novamente.'),
+      );
     }
 
-    return storage.runExclusive(async () => {
-      const users = await getStoredUsers();
-
-      const emailAlreadyExists = users.some(
-        (user) => normalizeEmail(user.email) === normalizedEmail,
+    if (!signUpData.session) {
+      throw new Error(
+        'Conta criada! Verifique sua caixa de entrada para confirmar o e-mail antes de entrar.',
       );
+    }
 
-      if (emailAlreadyExists) {
-        throw new Error('Já existe uma conta cadastrada com este e-mail.');
-      }
-
-      const newUser: User = {
-        id: generateId('user'),
-        name: data.name.trim(),
-        email: normalizedEmail,
-        password: data.password,
-        createdAt: new Date().toISOString(),
-      };
-
-      const updatedUsers = [...users, newUser];
-      await storage.setItem(STORAGE_KEYS.USERS, updatedUsers);
-
-      const authUser = toAuthUser(newUser);
-      await storage.setItem(STORAGE_KEYS.SESSION, authUser);
-      return authUser;
-    });
+    return fetchOrCreateProfile(signUpData.user);
   },
 
-  updateProfile(userId: string, input: UpdateProfileInput): Promise<AuthUser> {
-    return storage.runExclusive(async () => {
-      const normalizedEmail = normalizeEmail(input.email);
+  async updateProfile(userId: string, input: UpdateProfileInput): Promise<AuthUser> {
+    ensureConfigured();
+    const normalizedEmail = normalizeEmail(input.email);
+    const trimmedName = input.name.trim();
 
-      try {
-        const remote = await apiClient.request<{ user: AuthUser }>(
-          `/users/${encodeURIComponent(userId)}`,
-          {
-            method: 'PUT',
-            body: JSON.stringify({
-              name: input.name.trim(),
-              email: normalizedEmail,
-              avatarUrl: input.avatarUrl,
-            }),
-          },
-        );
-        if (remote?.user) {
-          await storage.setItem(STORAGE_KEYS.SESSION, remote.user);
-          return remote.user;
-        }
-      } catch (error) {
-        if (isHttpBusinessError(error)) {
-          throw error;
-        }
-        // Fallback offline
-      }
+    const { data: currentAuthData, error: userError } = await supabase.auth.getUser();
+    if (userError || !currentAuthData.user) {
+      throw new Error('Sessão expirada. Faça login novamente.');
+    }
 
-      const users = await getStoredUsers();
+    const currentEmail = normalizeEmail(currentAuthData.user.email ?? '');
+    const emailChanged = normalizedEmail !== currentEmail;
 
-      const emailTaken = users.some(
-        (user) =>
-          user.id !== userId && normalizeEmail(user.email) === normalizedEmail,
+    const authUpdatePayload: { email?: string; data: { name: string } } = {
+      data: { name: trimmedName },
+    };
+    if (emailChanged) {
+      authUpdatePayload.email = normalizedEmail;
+    }
+
+    const { data: updatedAuth, error: authUpdateError } =
+      await supabase.auth.updateUser(authUpdatePayload);
+
+    if (authUpdateError) {
+      throw new Error(
+        mapSupabaseError(authUpdateError, 'Não foi possível atualizar seu perfil.'),
       );
+    }
 
-      if (emailTaken) {
-        throw new Error('Este e-mail já está em uso por outra conta.');
+    const profilePatch: { name: string; avatar_url?: string | null } = {
+      name: trimmedName,
+    };
+    if (input.avatarUrl !== undefined) {
+      const cleanedAvatar = input.avatarUrl.trim();
+      if (!cleanedAvatar) {
+        profilePatch.avatar_url = null;
+      } else if (isLocalImageUri(cleanedAvatar)) {
+        const uploaded = await photoService.uploadAvatar(userId, cleanedAvatar);
+        profilePatch.avatar_url = uploaded.storagePath;
       }
+    }
 
-      let updatedUser: User | null = null;
-      const updatedUsers = users.map((user) => {
-        if (user.id !== userId) {
-          return user;
-        }
-        updatedUser = {
-          ...user,
-          name: input.name.trim(),
-          email: normalizedEmail,
-          avatarUrl: input.avatarUrl !== undefined ? input.avatarUrl : user.avatarUrl,
-        };
-        return updatedUser;
-      });
+    const { error: profileError } = await supabase
+      .from('profiles')
+      .update(profilePatch)
+      .eq('id', userId);
 
-      if (!updatedUser) {
-        throw new Error('Usuário não encontrado.');
-      }
+    if (profileError) {
+      throw new Error(
+        mapSupabaseError(profileError, 'Não foi possível salvar os dados do perfil.'),
+      );
+    }
 
-      await storage.setItem(STORAGE_KEYS.USERS, updatedUsers);
-      const authUser = toAuthUser(updatedUser);
-      await storage.setItem(STORAGE_KEYS.SESSION, authUser);
-      return authUser;
-    });
+    return fetchOrCreateProfile(updatedAuth.user ?? currentAuthData.user);
   },
 
   async recoverPassword(email: string): Promise<void> {
-    await getStoredUsers();
+    ensureConfigured();
     const normalizedEmail = normalizeEmail(email);
     if (!normalizedEmail) {
       throw new Error('Informe um e-mail válido.');
     }
+
+    const { error } = await supabase.auth.resetPasswordForEmail(normalizedEmail);
+    if (error) {
+      throw new Error(
+        mapSupabaseError(error, 'Não foi possível enviar o e-mail de recuperação.'),
+      );
+    }
   },
 
   async logout(): Promise<void> {
-    await storage.removeItem(STORAGE_KEYS.SESSION);
+    if (!isSupabaseConfigured) {
+      return;
+    }
+    const { error } = await supabase.auth.signOut();
+    if (error) {
+      throw new Error(mapSupabaseError(error, 'Não foi possível encerrar a sessão.'));
+    }
   },
 };

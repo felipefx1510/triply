@@ -15,7 +15,6 @@ import {
 import { useAuth } from '@/hooks';
 import { AppStackScreenProps } from '@/navigation/types';
 import { ProfileFormValues, profileSchema } from '@/schemas';
-import { fileService } from '@/services';
 import { colors, radii, spacing, typography } from '@/theme';
 import { haptics } from '@/utils';
 
@@ -66,11 +65,7 @@ export function EditProfileScreen({
       });
 
       if (!result.canceled && result.assets?.[0]?.uri) {
-        const savedUri = await fileService.persistLocalImage(
-          result.assets[0].uri,
-          'avatar',
-        );
-        setAvatarUrl(savedUri);
+        setAvatarUrl(result.assets[0].uri);
         await haptics.selection();
       }
     } catch {

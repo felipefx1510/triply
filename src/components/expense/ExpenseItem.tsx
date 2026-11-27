@@ -13,17 +13,28 @@ export const EXPENSE_ITEM_HEIGHT = 76;
 
 export interface ExpenseItemProps {
   expense: Expense;
+  onEdit?: (expense: Expense) => void;
   onRemove: (expenseId: string, description: string) => void;
 }
 
 export const ExpenseItem = memo(function ExpenseItem({
   expense,
+  onEdit,
   onRemove,
 }: ExpenseItemProps) {
   const categoryMeta = getExpenseCategoryMeta(expense.category);
 
   return (
-    <View style={styles.container}>
+    <Pressable
+      onPress={onEdit ? () => onEdit(expense) : undefined}
+      disabled={!onEdit}
+      accessibilityRole={onEdit ? 'button' : undefined}
+      accessibilityLabel={onEdit ? `Editar gasto ${expense.description}` : undefined}
+      style={({ pressed }) => [
+        styles.container,
+        onEdit && pressed && styles.pressed,
+      ]}
+    >
       <View style={styles.iconBox}>
         <Feather
           name={categoryMeta.icon as FeatherIconName}
@@ -43,17 +54,30 @@ export const ExpenseItem = memo(function ExpenseItem({
 
       <View style={styles.right}>
         <Text style={styles.amount}>{formatCurrency(expense.amount)}</Text>
-        <Pressable
-          onPress={() => onRemove(expense.id, expense.description)}
-          hitSlop={10}
-          accessibilityRole="button"
-          accessibilityLabel={`Remover gasto ${expense.description}`}
-          style={({ pressed }) => [styles.deleteBtn, pressed && styles.pressed]}
-        >
-          <Feather name="trash-2" size={15} color={colors.danger} />
-        </Pressable>
+        <View style={styles.actions}>
+          {onEdit ? (
+            <Pressable
+              onPress={() => onEdit(expense)}
+              hitSlop={10}
+              accessibilityRole="button"
+              accessibilityLabel={`Editar gasto ${expense.description}`}
+              style={({ pressed }) => [styles.actionBtn, pressed && styles.pressed]}
+            >
+              <Feather name="edit-2" size={14} color={colors.primary} />
+            </Pressable>
+          ) : null}
+          <Pressable
+            onPress={() => onRemove(expense.id, expense.description)}
+            hitSlop={10}
+            accessibilityRole="button"
+            accessibilityLabel={`Remover gasto ${expense.description}`}
+            style={({ pressed }) => [styles.actionBtn, pressed && styles.pressed]}
+          >
+            <Feather name="trash-2" size={15} color={colors.danger} />
+          </Pressable>
+        </View>
       </View>
-    </View>
+    </Pressable>
   );
 });
 
@@ -98,7 +122,12 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: colors.primary,
   },
-  deleteBtn: {
+  actions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  actionBtn: {
     padding: 4,
   },
   pressed: {

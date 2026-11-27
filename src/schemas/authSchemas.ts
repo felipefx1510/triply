@@ -28,6 +28,9 @@ export const registerSchema = z
       .min(1, 'Crie uma senha.')
       .min(6, 'A senha deve ter pelo menos 6 caracteres.'),
     confirmPassword: z.string().min(1, 'Confirme sua senha.'),
+    acceptTerms: z.boolean().refine((value) => value === true, {
+      message: 'Você precisa ler e aceitar os Termos e Privacidade (LGPD).',
+    }),
   })
   .refine((data) => data.password === data.confirmPassword, {
     message: 'As senhas não coincidem.',

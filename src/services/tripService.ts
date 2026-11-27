@@ -1,394 +1,696 @@
-import { createSeedTrips, DEMO_USER } from '@/data';
+import { isSupabaseConfigured, supabase } from '@/lib/supabase';
+import { mapTripRowToTrip, TripRow } from '@/mappers/tripMapper';
 import {
-  ChecklistItem,
   CreateActivityInput,
   CreateChecklistItemInput,
   CreateExpenseInput,
   CreateTripInput,
   CreateTripPhotoInput,
-  Expense,
   Trip,
-  TripPhoto,
+  UpdateExpenseInput,
   UpdateTripInput,
 } from '@/types';
-import { generateId, generateItineraryDays, sortActivitiesByTime } from '@/utils';
+import { generateItineraryDays, mapSupabaseError } from '@/utils';
 
-import { apiClient } from './apiClient';
-import { storage, STORAGE_KEYS } from './storage';
+const TRIP_SELECT = `
+  id,
+  user_id,
+  name,
+  destination_id,
+  start_date,
+  end_date,
+  travelers,
+  budget,
+  description,
+  notification_id,
+  created_at,
+  itinerary_days (
+    id,
+    day_number,
+    date,
+    title,
+    activities (
+      id,
+      time,
+      title,
+      location,
+      description,
+      created_at
+    )
+  ),
+  expenses (
+    id,
+    description,
+    amount,
+    category,
+    date,
+    created_at
+  ),
+  checklist_items (
+    id,
+    label,
+    checked,
+    category,
+    created_at
+  ),
+  trip_photos (
+    id,
+    storage_path,
+    caption,
+    latitude,
+    longitude,
+    created_at
+  )
+`;
 
-function normalizeTrip(trip: Trip): Trip {
-  return {
-    ...trip,
-    itinerary: Array.isArray(trip.itinerary) ? trip.itinerary : [],
-    expenses: Array.isArray(trip.expenses) ? trip.expenses : [],
-    checklist: Array.isArray(trip.checklist) ? trip.checklist : [],
-    photos: Array.isArray(trip.photos) ? trip.photos : [],
-  };
+const SIGNED_URL_TTL_SECONDS = 3600;
+
+function ensureConfigured(): void {
+  if (!isSupabaseConfigured) {
+    throw new Error(
+      'Supabase não configurado. Preencha EXPO_PUBLIC_SUPABASE_URL e EXPO_PUBLIC_SUPABASE_ANON_KEY no arquivo .env.',
+    );
+  }
 }
 
-async function getAllStoredTrips(): Promise<Trip[]> {
-  const stored = await storage.getItem<Trip[]>(STORAGE_KEYS.TRIPS);
-  if (stored !== null) {
-    return stored.map(normalizeTrip);
-  }
-
-  const alreadySeeded = await storage.getItem<boolean>(STORAGE_KEYS.TRIPS_SEEDED);
-  if (alreadySeeded) {
-    return [];
-  }
-
-  const seeded = createSeedTrips(DEMO_USER.id);
-  await storage.setItem(STORAGE_KEYS.TRIPS, seeded);
-  await storage.setItem(STORAGE_KEYS.TRIPS_SEEDED, true);
-  return seeded;
+function isStorageRelativePath(path: string): boolean {
+  return (
+    Boolean(path) &&
+    !path.startsWith('http://') &&
+    !path.startsWith('https://') &&
+    !path.startsWith('file://') &&
+    !path.startsWith('data:') &&
+    !path.startsWith('content://')
+  );
 }
 
-async function mutateUserTrip(
-  userId: string,
-  tripId: string,
-  updater: (trip: Trip) => Trip,
-): Promise<Trip> {
-  return storage.runExclusive(async () => {
-    const allTrips = await getAllStoredTrips();
-    let updatedTrip: Trip | null = null;
-
-    const updatedTrips = allTrips.map((trip) => {
-      if (trip.id !== tripId || trip.userId !== userId) {
-        return trip;
-      }
-      updatedTrip = normalizeTrip(updater(trip));
-      return updatedTrip;
-    });
-
-    if (!updatedTrip) {
-      throw new Error('Viagem não encontrada.');
+async function resolveSignedPhotoUrls(
+  rows: TripRow[],
+): Promise<Map<string, string>> {
+  const paths = new Set<string>();
+  for (const row of rows) {
+    if (!Array.isArray(row.trip_photos)) {
+      continue;
     }
+    for (const photo of row.trip_photos) {
+      if (isStorageRelativePath(photo.storage_path)) {
+        paths.add(photo.storage_path);
+      }
+    }
+  }
 
-    await storage.setItem(STORAGE_KEYS.TRIPS, updatedTrips);
+  const urlMap = new Map<string, string>();
+  if (paths.size === 0) {
+    return urlMap;
+  }
 
-    apiClient
-      .request(`/trips/${encodeURIComponent(tripId)}`, {
-        method: 'PUT',
-        body: JSON.stringify(updatedTrip),
-      })
-      .catch(() => {});
+  const pathList = Array.from(paths);
+  const { data, error } = await supabase.storage
+    .from('trip-photos')
+    .createSignedUrls(pathList, SIGNED_URL_TTL_SECONDS);
 
-    return updatedTrip;
-  });
+  if (error || !data) {
+    return urlMap;
+  }
+
+  for (const entry of data) {
+    if (entry.path && entry.signedUrl) {
+      urlMap.set(entry.path, entry.signedUrl);
+    }
+  }
+
+  return urlMap;
+}
+
+async function fetchTripById(tripId: string): Promise<Trip> {
+  ensureConfigured();
+
+  const { data, error } = await supabase
+    .from('trips')
+    .select(TRIP_SELECT)
+    .eq('id', tripId)
+    .single<TripRow>();
+
+  if (error || !data) {
+    throw new Error(mapSupabaseError(error, 'Viagem não encontrada.'));
+  }
+
+  const signedUrls = await resolveSignedPhotoUrls([data]);
+  return mapTripRowToTrip(data, signedUrls);
 }
 
 export const tripService = {
-  async getTripsByUser(userId: string): Promise<Trip[]> {
-    try {
-      const remote = await apiClient.request<{ trips: Trip[] }>(
-        `/trips?userId=${encodeURIComponent(userId)}`,
-        { method: 'GET' },
+  async getTripsByUser(_userId?: string): Promise<Trip[]> {
+    ensureConfigured();
+
+    const { data, error } = await supabase
+      .from('trips')
+      .select(TRIP_SELECT)
+      .order('start_date', { ascending: true })
+      .returns<TripRow[]>();
+
+    if (error) {
+      throw new Error(
+        mapSupabaseError(error, 'Não foi possível carregar suas viagens.'),
       );
-      if (remote?.trips) {
-        const normalizedRemote = remote.trips
-          .map(normalizeTrip)
-          .sort((a, b) => a.startDate.localeCompare(b.startDate));
-        await storage.setItem(STORAGE_KEYS.TRIPS, normalizedRemote);
-        await storage.setItem(STORAGE_KEYS.TRIPS_SEEDED, true);
-        return normalizedRemote;
-      }
-    } catch {
-      // Fallback transparente para AsyncStorage (modo offline)
     }
 
-    const allTrips = await getAllStoredTrips();
-    return allTrips
-      .filter((trip) => trip.userId === userId)
-      .sort((a, b) => a.startDate.localeCompare(b.startDate));
+    const rows = data ?? [];
+    const signedUrls = await resolveSignedPhotoUrls(rows);
+    return rows.map((row) => mapTripRowToTrip(row, signedUrls));
   },
 
-  createTrip(userId: string, input: CreateTripInput): Promise<Trip> {
-    return storage.runExclusive(async () => {
-      const allTrips = await getAllStoredTrips();
+  async createTrip(userId: string, input: CreateTripInput): Promise<Trip> {
+    ensureConfigured();
 
-      const newTrip: Trip = {
-        id: generateId('trip'),
-        userId,
+    const { data: createdTrip, error: tripError } = await supabase
+      .from('trips')
+      .insert({
+        user_id: userId,
         name: input.name.trim(),
-        destinationId: input.destinationId,
-        startDate: input.startDate,
-        endDate: input.endDate,
+        destination_id: input.destinationId,
+        start_date: input.startDate,
+        end_date: input.endDate,
         travelers: input.travelers,
         budget: input.budget,
-        description: input.description?.trim() || undefined,
-        itinerary: generateItineraryDays(input.startDate, input.endDate),
-        expenses: [],
-        checklist: [],
-        photos: [],
-        createdAt: new Date().toISOString(),
-      };
+        description: input.description?.trim() || null,
+      })
+      .select('id')
+      .single<{ id: string }>();
 
-      const updatedTrips = [...allTrips, newTrip];
-      await storage.setItem(STORAGE_KEYS.TRIPS, updatedTrips);
+    if (tripError || !createdTrip) {
+      throw new Error(
+        mapSupabaseError(tripError, 'Não foi possível criar a viagem.'),
+      );
+    }
 
-      apiClient
-        .request('/trips', {
-          method: 'POST',
-          body: JSON.stringify(newTrip),
-        })
-        .catch(() => {});
+    const days = generateItineraryDays(input.startDate, input.endDate);
+    if (days.length > 0) {
+      const { error: daysError } = await supabase.from('itinerary_days').insert(
+        days.map((day) => ({
+          trip_id: createdTrip.id,
+          day_number: day.dayNumber,
+          date: day.date,
+          title: day.title,
+        })),
+      );
 
-      return newTrip;
-    });
+      if (daysError) {
+        throw new Error(
+          mapSupabaseError(daysError, 'Não foi possível gerar os dias do roteiro.'),
+        );
+      }
+    }
+
+    return fetchTripById(createdTrip.id);
   },
 
-  updateTrip(userId: string, tripId: string, input: UpdateTripInput): Promise<Trip> {
-    return mutateUserTrip(userId, tripId, (trip) => {
-      const nextStartDate = input.startDate ?? trip.startDate;
-      const nextEndDate = input.endDate ?? trip.endDate;
-      const datesChanged =
-        nextStartDate !== trip.startDate || nextEndDate !== trip.endDate;
+  async updateTrip(
+    _userId: string,
+    tripId: string,
+    input: UpdateTripInput,
+  ): Promise<Trip> {
+    ensureConfigured();
 
-      let nextItinerary = trip.itinerary;
-      if (datesChanged) {
-        const previousByDay = new Map(
-          trip.itinerary.map((day) => [day.dayNumber, day.activities]),
+    const current = await fetchTripById(tripId);
+    const nextStartDate = input.startDate ?? current.startDate;
+    const nextEndDate = input.endDate ?? current.endDate;
+    const datesChanged =
+      nextStartDate !== current.startDate || nextEndDate !== current.endDate;
+
+    const patch: Record<string, unknown> = {};
+    if (input.name !== undefined) {
+      patch.name = input.name.trim();
+    }
+    if (input.destinationId !== undefined) {
+      patch.destination_id = input.destinationId;
+    }
+    if (input.startDate !== undefined) {
+      patch.start_date = input.startDate;
+    }
+    if (input.endDate !== undefined) {
+      patch.end_date = input.endDate;
+    }
+    if (input.travelers !== undefined) {
+      patch.travelers = input.travelers;
+    }
+    if (input.budget !== undefined) {
+      patch.budget = input.budget;
+    }
+    if (input.description !== undefined) {
+      patch.description = input.description.trim() || null;
+    }
+
+    if (Object.keys(patch).length > 0) {
+      const { error: updateError } = await supabase
+        .from('trips')
+        .update(patch)
+        .eq('id', tripId);
+
+      if (updateError) {
+        throw new Error(
+          mapSupabaseError(updateError, 'Não foi possível atualizar a viagem.'),
         );
-        nextItinerary = generateItineraryDays(nextStartDate, nextEndDate).map((day) => ({
-          ...day,
-          activities: previousByDay.get(day.dayNumber) ?? [],
-        }));
+      }
+    }
+
+    if (datesChanged) {
+      const previousByDay = new Map(
+        current.itinerary.map((day) => [day.dayNumber, day.activities]),
+      );
+
+      const { error: deleteDaysError } = await supabase
+        .from('itinerary_days')
+        .delete()
+        .eq('trip_id', tripId);
+
+      if (deleteDaysError) {
+        throw new Error(
+          mapSupabaseError(
+            deleteDaysError,
+            'Não foi possível atualizar os dias do roteiro.',
+          ),
+        );
       }
 
-      return {
-        ...trip,
-        name: input.name !== undefined ? input.name.trim() : trip.name,
-        destinationId: input.destinationId ?? trip.destinationId,
-        startDate: nextStartDate,
-        endDate: nextEndDate,
-        travelers: input.travelers ?? trip.travelers,
-        budget: input.budget ?? trip.budget,
-        description:
-          input.description !== undefined
-            ? input.description.trim() || undefined
-            : trip.description,
-        itinerary: nextItinerary,
-      };
-    });
+      const nextDays = generateItineraryDays(nextStartDate, nextEndDate);
+      const { data: insertedDays, error: insertDaysError } = await supabase
+        .from('itinerary_days')
+        .insert(
+          nextDays.map((day) => ({
+            trip_id: tripId,
+            day_number: day.dayNumber,
+            date: day.date,
+            title: day.title,
+          })),
+        )
+        .select('id, day_number')
+        .returns<Array<{ id: string; day_number: number }>>();
+
+      if (insertDaysError) {
+        throw new Error(
+          mapSupabaseError(
+            insertDaysError,
+            'Não foi possível recriar os dias do roteiro.',
+          ),
+        );
+      }
+
+      const activitiesToRestore: Array<{
+        day_id: string;
+        time: string;
+        title: string;
+        location: string;
+        description: string | null;
+      }> = [];
+
+      for (const insertedDay of insertedDays ?? []) {
+        const previousActivities = previousByDay.get(insertedDay.day_number) ?? [];
+        for (const activity of previousActivities) {
+          activitiesToRestore.push({
+            day_id: insertedDay.id,
+            time: activity.time,
+            title: activity.title,
+            location: activity.location,
+            description: activity.description ?? null,
+          });
+        }
+      }
+
+      if (activitiesToRestore.length > 0) {
+        const { error: restoreError } = await supabase
+          .from('activities')
+          .insert(activitiesToRestore);
+
+        if (restoreError) {
+          throw new Error(
+            mapSupabaseError(
+              restoreError,
+              'As datas foram atualizadas, mas não foi possível restaurar as atividades.',
+            ),
+          );
+        }
+      }
+    }
+
+    return fetchTripById(tripId);
   },
 
-  deleteTrip(userId: string, tripId: string): Promise<void> {
-    return storage.runExclusive(async () => {
-      const allTrips = await getAllStoredTrips();
-      const updatedTrips = allTrips.filter(
-        (trip) => !(trip.id === tripId && trip.userId === userId),
+  async deleteTrip(_userId: string, tripId: string): Promise<void> {
+    ensureConfigured();
+
+    const { error } = await supabase.from('trips').delete().eq('id', tripId);
+    if (error) {
+      throw new Error(
+        mapSupabaseError(error, 'Não foi possível excluir a viagem.'),
       );
-      await storage.setItem(STORAGE_KEYS.TRIPS, updatedTrips);
-      apiClient
-        .request(`/trips/${encodeURIComponent(tripId)}`, {
-          method: 'DELETE',
-        })
-        .catch(() => {});
-    });
+    }
   },
 
-  addActivity(
-    userId: string,
+  async addActivity(
+    _userId: string,
     tripId: string,
     dayNumber: number,
     input: CreateActivityInput,
   ): Promise<Trip> {
-    return mutateUserTrip(userId, tripId, (trip) => {
-      const newActivity = {
-        id: generateId('act'),
-        time: input.time.trim(),
-        title: input.title.trim(),
-        location: input.location.trim(),
-        description: input.description?.trim() || undefined,
-      };
+    ensureConfigured();
 
-      const nextItinerary = trip.itinerary.map((day) => {
-        if (day.dayNumber !== dayNumber) {
-          return day;
-        }
-        return {
-          ...day,
-          activities: sortActivitiesByTime([...day.activities, newActivity]),
-        };
-      });
+    const { data: dayRow, error: dayError } = await supabase
+      .from('itinerary_days')
+      .select('id')
+      .eq('trip_id', tripId)
+      .eq('day_number', dayNumber)
+      .single<{ id: string }>();
 
-      return {
-        ...trip,
-        itinerary: nextItinerary,
-      };
+    if (dayError || !dayRow) {
+      throw new Error(
+        mapSupabaseError(dayError, 'Dia do roteiro não encontrado.'),
+      );
+    }
+
+    const { error } = await supabase.from('activities').insert({
+      day_id: dayRow.id,
+      time: input.time.trim(),
+      title: input.title.trim(),
+      location: input.location.trim(),
+      description: input.description?.trim() || null,
     });
+
+    if (error) {
+      throw new Error(
+        mapSupabaseError(error, 'Não foi possível adicionar a atividade.'),
+      );
+    }
+
+    return fetchTripById(tripId);
   },
 
-  removeActivity(
-    userId: string,
+  async removeActivity(
+    _userId: string,
     tripId: string,
-    dayNumber: number,
+    _dayNumber: number,
     activityId: string,
   ): Promise<Trip> {
-    return mutateUserTrip(userId, tripId, (trip) => {
-      const nextItinerary = trip.itinerary.map((day) => {
-        if (day.dayNumber !== dayNumber) {
-          return day;
-        }
-        return {
-          ...day,
-          activities: day.activities.filter((activity) => activity.id !== activityId),
-        };
-      });
+    ensureConfigured();
 
-      return {
-        ...trip,
-        itinerary: nextItinerary,
-      };
-    });
+    const { error } = await supabase
+      .from('activities')
+      .delete()
+      .eq('id', activityId);
+
+    if (error) {
+      throw new Error(
+        mapSupabaseError(error, 'Não foi possível remover a atividade.'),
+      );
+    }
+
+    return fetchTripById(tripId);
   },
 
-  addExpense(
-    userId: string,
+  async addExpense(
+    _userId: string,
     tripId: string,
     input: CreateExpenseInput,
   ): Promise<Trip> {
-    return mutateUserTrip(userId, tripId, (trip) => {
-      const newExpense: Expense = {
-        id: generateId('exp'),
-        description: input.description.trim(),
-        amount: input.amount,
-        category: input.category,
-        date: input.date,
-      };
+    ensureConfigured();
 
-      return {
-        ...trip,
-        expenses: [newExpense, ...trip.expenses].sort((a, b) =>
-          b.date.localeCompare(a.date),
-        ),
-      };
+    const { error } = await supabase.from('expenses').insert({
+      trip_id: tripId,
+      description: input.description.trim(),
+      amount: input.amount,
+      category: input.category,
+      date: input.date,
     });
+
+    if (error) {
+      throw new Error(
+        mapSupabaseError(error, 'Não foi possível registrar o gasto.'),
+      );
+    }
+
+    return fetchTripById(tripId);
   },
 
-  removeExpense(userId: string, tripId: string, expenseId: string): Promise<Trip> {
-    return mutateUserTrip(userId, tripId, (trip) => ({
-      ...trip,
-      expenses: trip.expenses.filter((expense) => expense.id !== expenseId),
-    }));
+  async updateExpense(
+    _userId: string,
+    tripId: string,
+    expenseId: string,
+    input: UpdateExpenseInput,
+  ): Promise<Trip> {
+    ensureConfigured();
+
+    const patch: Record<string, unknown> = {};
+    if (input.description !== undefined) {
+      patch.description = input.description.trim();
+    }
+    if (input.amount !== undefined) {
+      patch.amount = input.amount;
+    }
+    if (input.category !== undefined) {
+      patch.category = input.category;
+    }
+    if (input.date !== undefined) {
+      patch.date = input.date;
+    }
+
+    const { error } = await supabase
+      .from('expenses')
+      .update(patch)
+      .eq('id', expenseId)
+      .eq('trip_id', tripId);
+
+    if (error) {
+      throw new Error(
+        mapSupabaseError(error, 'Não foi possível atualizar o gasto.'),
+      );
+    }
+
+    return fetchTripById(tripId);
   },
 
-  addChecklistItem(
-    userId: string,
+  async removeExpense(
+    _userId: string,
+    tripId: string,
+    expenseId: string,
+  ): Promise<Trip> {
+    ensureConfigured();
+
+    const { error } = await supabase
+      .from('expenses')
+      .delete()
+      .eq('id', expenseId)
+      .eq('trip_id', tripId);
+
+    if (error) {
+      throw new Error(
+        mapSupabaseError(error, 'Não foi possível remover o gasto.'),
+      );
+    }
+
+    return fetchTripById(tripId);
+  },
+
+  async addChecklistItem(
+    _userId: string,
     tripId: string,
     input: CreateChecklistItemInput,
   ): Promise<Trip> {
-    return mutateUserTrip(userId, tripId, (trip) => {
-      const newItem: ChecklistItem = {
-        id: generateId('chk'),
-        label: input.label.trim(),
-        checked: input.checked ?? false,
-        category: input.category,
-      };
+    ensureConfigured();
 
-      return {
-        ...trip,
-        checklist: [...trip.checklist, newItem],
-      };
+    const { error } = await supabase.from('checklist_items').insert({
+      trip_id: tripId,
+      label: input.label.trim(),
+      checked: input.checked ?? false,
+      category: input.category ?? null,
     });
+
+    if (error) {
+      throw new Error(
+        mapSupabaseError(error, 'Não foi possível adicionar o item ao checklist.'),
+      );
+    }
+
+    return fetchTripById(tripId);
   },
 
-  addChecklistItemsBulk(
-    userId: string,
+  async addChecklistItemsBulk(
+    _userId: string,
     tripId: string,
     labels: string[],
   ): Promise<Trip> {
-    return mutateUserTrip(userId, tripId, (trip) => {
-      const existing = new Set(
-        trip.checklist.map((item) => item.label.trim().toLowerCase()),
+    ensureConfigured();
+
+    const { data: existingRows, error: fetchError } = await supabase
+      .from('checklist_items')
+      .select('label')
+      .eq('trip_id', tripId)
+      .returns<Array<{ label: string }>>();
+
+    if (fetchError) {
+      throw new Error(
+        mapSupabaseError(fetchError, 'Não foi possível carregar o checklist.'),
       );
+    }
 
-      const newItems: ChecklistItem[] = labels
-        .map((label) => label.trim())
-        .filter((label) => label.length > 0 && !existing.has(label.toLowerCase()))
-        .map((label) => {
-          existing.add(label.toLowerCase());
-          return {
-            id: generateId('chk'),
-            label,
-            checked: false,
-          };
+    const existing = new Set(
+      (existingRows ?? []).map((item) => item.label.trim().toLowerCase()),
+    );
+
+    const newRows: Array<{
+      trip_id: string;
+      label: string;
+      checked: boolean;
+    }> = [];
+
+    for (const rawLabel of labels) {
+      const cleaned = rawLabel.trim();
+      const key = cleaned.toLowerCase();
+      if (cleaned.length > 0 && !existing.has(key)) {
+        existing.add(key);
+        newRows.push({
+          trip_id: tripId,
+          label: cleaned,
+          checked: false,
         });
+      }
+    }
 
-      return {
-        ...trip,
-        checklist: [...trip.checklist, ...newItems],
-      };
-    });
+    if (newRows.length > 0) {
+      const { error: insertError } = await supabase
+        .from('checklist_items')
+        .insert(newRows);
+
+      if (insertError) {
+        throw new Error(
+          mapSupabaseError(insertError, 'Não foi possível adicionar as sugestões.'),
+        );
+      }
+    }
+
+    return fetchTripById(tripId);
   },
 
-  toggleChecklistItem(
-    userId: string,
+  async toggleChecklistItem(
+    _userId: string,
     tripId: string,
     itemId: string,
   ): Promise<Trip> {
-    return mutateUserTrip(userId, tripId, (trip) => ({
-      ...trip,
-      checklist: trip.checklist.map((item) =>
-        item.id === itemId ? { ...item, checked: !item.checked } : item,
-      ),
-    }));
+    ensureConfigured();
+
+    const { data: item, error: fetchError } = await supabase
+      .from('checklist_items')
+      .select('checked')
+      .eq('id', itemId)
+      .eq('trip_id', tripId)
+      .single<{ checked: boolean }>();
+
+    if (fetchError || !item) {
+      throw new Error(
+        mapSupabaseError(fetchError, 'Item do checklist não encontrado.'),
+      );
+    }
+
+    const { error } = await supabase
+      .from('checklist_items')
+      .update({ checked: !item.checked })
+      .eq('id', itemId)
+      .eq('trip_id', tripId);
+
+    if (error) {
+      throw new Error(
+        mapSupabaseError(error, 'Não foi possível atualizar o item.'),
+      );
+    }
+
+    return fetchTripById(tripId);
   },
 
-  removeChecklistItem(
-    userId: string,
+  async removeChecklistItem(
+    _userId: string,
     tripId: string,
     itemId: string,
   ): Promise<Trip> {
-    return mutateUserTrip(userId, tripId, (trip) => ({
-      ...trip,
-      checklist: trip.checklist.filter((item) => item.id !== itemId),
-    }));
+    ensureConfigured();
+
+    const { error } = await supabase
+      .from('checklist_items')
+      .delete()
+      .eq('id', itemId)
+      .eq('trip_id', tripId);
+
+    if (error) {
+      throw new Error(
+        mapSupabaseError(error, 'Não foi possível remover o item.'),
+      );
+    }
+
+    return fetchTripById(tripId);
   },
 
-  addPhoto(
-    userId: string,
+  async addPhoto(
+    _userId: string,
     tripId: string,
     input: CreateTripPhotoInput,
   ): Promise<Trip> {
-    return mutateUserTrip(userId, tripId, (trip) => {
-      const newPhoto: TripPhoto = {
-        id: generateId('photo'),
-        uri: input.uri,
-        createdAt: input.createdAt ?? new Date().toISOString(),
-        latitude: input.latitude,
-        longitude: input.longitude,
-        caption: input.caption?.trim() || undefined,
-      };
+    ensureConfigured();
 
-      return {
-        ...trip,
-        photos: [newPhoto, ...trip.photos],
-      };
+    const { error } = await supabase.from('trip_photos').insert({
+      trip_id: tripId,
+      storage_path: input.storagePath ?? input.uri,
+      caption: input.caption?.trim() || null,
+      latitude: input.latitude ?? null,
+      longitude: input.longitude ?? null,
     });
+
+    if (error) {
+      throw new Error(
+        mapSupabaseError(error, 'Não foi possível salvar a foto da viagem.'),
+      );
+    }
+
+    return fetchTripById(tripId);
   },
 
-  removePhoto(userId: string, tripId: string, photoId: string): Promise<Trip> {
-    return mutateUserTrip(userId, tripId, (trip) => ({
-      ...trip,
-      photos: trip.photos.filter((photo) => photo.id !== photoId),
-    }));
+  async removePhoto(
+    _userId: string,
+    tripId: string,
+    photoId: string,
+  ): Promise<Trip> {
+    ensureConfigured();
+
+    const { error } = await supabase
+      .from('trip_photos')
+      .delete()
+      .eq('id', photoId)
+      .eq('trip_id', tripId);
+
+    if (error) {
+      throw new Error(
+        mapSupabaseError(error, 'Não foi possível remover a foto.'),
+      );
+    }
+
+    return fetchTripById(tripId);
   },
 
-  setTripNotificationId(
-    userId: string,
+  async setTripNotificationId(
+    _userId: string,
     tripId: string,
     notificationId?: string,
   ): Promise<Trip> {
-    return mutateUserTrip(userId, tripId, (trip) => ({
-      ...trip,
-      notificationId,
-    }));
-  },
+    ensureConfigured();
 
-  resetTripsToSeed(): Promise<void> {
-    return storage.runExclusive(async () => {
-      await storage.multiRemove([STORAGE_KEYS.TRIPS, STORAGE_KEYS.TRIPS_SEEDED]);
-    });
+    const { error } = await supabase
+      .from('trips')
+      .update({ notification_id: notificationId ?? null })
+      .eq('id', tripId);
+
+    if (error) {
+      throw new Error(
+        mapSupabaseError(error, 'Não foi possível salvar o lembrete da viagem.'),
+      );
+    }
+
+    return fetchTripById(tripId);
   },
 };

@@ -25,8 +25,12 @@ export function AddExpenseScreen({
   navigation,
   route,
 }: AppStackScreenProps<'AddExpense'>) {
-  const { getTripById, addExpense } = useTrips();
+  const { getTripById, addExpense, updateExpense } = useTrips();
   const trip = getTripById(route.params.tripId);
+  const editingExpense = route.params.expenseId
+    ? trip?.expenses.find((item) => item.id === route.params.expenseId)
+    : undefined;
+  const isEditing = Boolean(editingExpense);
 
   const {
     control,
@@ -35,10 +39,12 @@ export function AddExpenseScreen({
   } = useForm<ExpenseFormValues>({
     resolver: zodResolver(expenseSchema),
     defaultValues: {
-      description: '',
-      amount: '',
-      category: 'alimentacao',
-      date: trip?.startDate ?? toISODate(new Date()),
+      description: editingExpense?.description ?? '',
+      amount: editingExpense
+        ? editingExpense.amount.toFixed(2).replace('.', ',')
+        : '',
+      category: editingExpense?.category ?? 'alimentacao',
+      date: editingExpense?.date ?? trip?.startDate ?? toISODate(new Date()),
     },
   });
 
@@ -59,17 +65,22 @@ export function AddExpenseScreen({
 
   const onSubmit = async (values: ExpenseFormValues) => {
     try {
-      await addExpense(trip.id, {
+      const payload = {
         description: values.description,
         amount: parseCurrencyInput(values.amount),
         category: values.category,
         date: values.date,
-      });
+      };
+      if (editingExpense) {
+        await updateExpense(trip.id, editingExpense.id, payload);
+      } else {
+        await addExpense(trip.id, payload);
+      }
       await haptics.success();
       navigation.goBack();
     } catch (error) {
       Alert.alert(
-        'Erro ao registrar gasto',
+        isEditing ? 'Erro ao atualizar gasto' : 'Erro ao registrar gasto',
         error instanceof Error ? error.message : 'Tente novamente.',
       );
     }
@@ -85,7 +96,7 @@ export function AddExpenseScreen({
     >
       <View style={styles.header}>
         <View style={styles.headerText}>
-          <Text style={styles.title}>Novo gasto</Text>
+          <Text style={styles.title}>{isEditing ? 'Editar gasto' : 'Novo gasto'}</Text>
           <Text style={styles.subtitle} numberOfLines={1}>
             {trip.name}
           </Text>
@@ -172,7 +183,7 @@ export function AddExpenseScreen({
       </Card>
 
       <Button
-        title="Salvar gasto"
+        title={isEditing ? 'Salvar alterações' : 'Salvar gasto'}
         leftIcon="check"
         onPress={handleSubmit(onSubmit)}
         loading={isSubmitting}

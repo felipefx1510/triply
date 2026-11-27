@@ -19,7 +19,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, PermissionState } from '@/components';
 import { useAuth, useLocation, useTrips } from '@/hooks';
 import { AppStackScreenProps } from '@/navigation/types';
-import { fileService } from '@/services';
+import { photoService } from '@/services';
 import { colors, radii, spacing, typography } from '@/theme';
 import { haptics } from '@/utils';
 
@@ -95,23 +95,25 @@ export function CameraScreen({
 
     setIsSaving(true);
     try {
-      const savedUri = await fileService.persistLocalImage(
-        capturedUri,
-        mode === 'avatar' ? 'avatar' : 'trip',
-      );
+      if (!user) {
+        throw new Error('Sessão expirada. Faça login novamente.');
+      }
 
       if (mode === 'avatar') {
-        if (!user) {
-          throw new Error('Sessão expirada.');
-        }
         await updateProfile({
           name: user.name,
           email: user.email,
-          avatarUrl: savedUri,
+          avatarUrl: capturedUri,
         });
       } else if (tripId) {
+        const uploaded = await photoService.uploadTripPhoto(
+          user.id,
+          tripId,
+          capturedUri,
+        );
         await addPhoto(tripId, {
-          uri: savedUri,
+          uri: uploaded.signedUrl,
+          storagePath: uploaded.storagePath,
           latitude: coords?.latitude,
           longitude: coords?.longitude,
           caption: caption.trim() || undefined,

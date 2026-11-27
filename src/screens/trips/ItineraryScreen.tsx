@@ -126,8 +126,15 @@ export function ItineraryScreen({
             text: 'Remover',
             style: 'destructive',
             onPress: async () => {
-              await removeActivity(trip.id, dayNumber, activityId);
-              await haptics.light();
+              try {
+                await removeActivity(trip.id, dayNumber, activityId);
+                await haptics.light();
+              } catch (error) {
+                Alert.alert(
+                  'Erro ao remover atividade',
+                  error instanceof Error ? error.message : 'Tente novamente.',
+                );
+              }
             },
           },
         ],

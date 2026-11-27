@@ -1,6 +1,6 @@
 import { Feather } from '@expo/vector-icons';
 import { zodResolver } from '@hookform/resolvers/zod';
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import {
   Alert,
@@ -45,6 +45,7 @@ export function TripChecklistScreen({
     removeChecklistItem,
   } = useTrips();
   const trip = getTripById(route.params.tripId);
+  const [isApplyingSuggestions, setIsApplyingSuggestions] = useState(false);
 
   const {
     control,
@@ -81,17 +82,30 @@ export function TripChecklistScreen({
   };
 
   const handleApplySuggestions = async () => {
-    if (!trip) {
+    if (!trip || isApplyingSuggestions) {
       return;
     }
-    const suggestions = getSuggestedChecklistForCategory(destination?.category);
-    const beforeCount = trip.checklist.length;
-    const updated = await addChecklistItemsBulk(trip.id, suggestions);
-    const addedCount = updated.checklist.length - beforeCount;
+    setIsApplyingSuggestions(true);
+    try {
+      const suggestions = getSuggestedChecklistForCategory(destination?.category);
+      const beforeCount = trip.checklist.length;
+      const updated = await addChecklistItemsBulk(trip.id, suggestions);
+      const addedCount = updated.checklist.length - beforeCount;
 
-    await haptics.success();
-    if (addedCount === 0) {
-      Alert.alert('Lista completa', 'Todas as sugestões para este destino já estão na sua mala.');
+      await haptics.success();
+      if (addedCount === 0) {
+        Alert.alert(
+          'Lista completa',
+          'Todas as sugestões para este destino já estão na sua mala.',
+        );
+      }
+    } catch (error) {
+      Alert.alert(
+        'Erro ao adicionar sugestões',
+        error instanceof Error ? error.message : 'Tente novamente.',
+      );
+    } finally {
+      setIsApplyingSuggestions(false);
     }
   };
 
@@ -100,8 +114,15 @@ export function TripChecklistScreen({
       if (!trip) {
         return;
       }
-      await haptics.selection();
-      await toggleChecklistItem(trip.id, itemId);
+      try {
+        await haptics.selection();
+        await toggleChecklistItem(trip.id, itemId);
+      } catch (error) {
+        Alert.alert(
+          'Erro ao atualizar item',
+          error instanceof Error ? error.message : 'Tente novamente.',
+        );
+      }
     },
     [toggleChecklistItem, trip],
   );
@@ -111,8 +132,15 @@ export function TripChecklistScreen({
       if (!trip) {
         return;
       }
-      await haptics.light();
-      await removeChecklistItem(trip.id, itemId);
+      try {
+        await haptics.light();
+        await removeChecklistItem(trip.id, itemId);
+      } catch (error) {
+        Alert.alert(
+          'Erro ao remover item',
+          error instanceof Error ? error.message : 'Tente novamente.',
+        );
+      }
     },
     [removeChecklistItem, trip],
   );
@@ -240,6 +268,7 @@ export function TripChecklistScreen({
               size="sm"
               leftIcon="zap"
               onPress={handleApplySuggestions}
+              loading={isApplyingSuggestions}
               fullWidth
             />
           </View>

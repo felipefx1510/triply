@@ -2,6 +2,7 @@ import { DefaultTheme, NavigationContainer, Theme as NavigationTheme } from '@re
 import React from 'react';
 
 import { useAuth } from '@/hooks';
+import { TermsScreen } from '@/screens/legal';
 import { colors } from '@/theme';
 
 import { AppStack } from './AppStack';
@@ -21,11 +22,17 @@ const TriplyNavigationTheme: NavigationTheme = {
 };
 
 export function RootNavigator() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, needsTermsAcceptance } = useAuth();
 
   return (
     <NavigationContainer theme={TriplyNavigationTheme}>
-      {isAuthenticated ? <AppStack /> : <AuthStack />}
+      {!isAuthenticated ? (
+        <AuthStack />
+      ) : needsTermsAcceptance ? (
+        <TermsScreen requireAcceptance />
+      ) : (
+        <AppStack />
+      )}
     </NavigationContainer>
   );
 }
