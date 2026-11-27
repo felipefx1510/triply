@@ -1,6 +1,14 @@
 import { Feather } from '@expo/vector-icons';
 import React, { ComponentProps, useEffect, useMemo, useState } from 'react';
-import { FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  FlatList,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 
 import {
   Chip,
@@ -10,16 +18,23 @@ import {
   SearchBar,
 } from '@/components';
 import { DESTINATION_CATEGORIES, DESTINATIONS } from '@/data';
+import { useLocation } from '@/hooks';
 import { MainTabScreenProps } from '@/navigation/types';
 import { colors, radii, shadows, spacing, typography } from '@/theme';
-import { DestinationCategoryFilter } from '@/types';
+import { Destination, DestinationCategoryFilter } from '@/types';
+import { calculateDistanceKm, formatDistance, sortByDistance } from '@/utils';
 
 type FeatherIconName = ComponentProps<typeof Feather>['name'];
+type DestinationWithDistance = Destination & { distanceKm?: number };
 
 export function ExploreScreen({ navigation, route }: MainTabScreenProps<'Explore'>) {
   const [query, setQuery] = useState(route.params?.query ?? '');
   const [selectedCategory, setSelectedCategory] =
     useState<DestinationCategoryFilter>('todos');
+  const [sortByNearby, setSortByNearby] = useState(false);
+
+  const { coords, cityLabel, isLoading: isLoadingLocation, requestLocation } =
+    useLocation(true);
 
   useEffect(() => {
     if (route.params?.query !== undefined) {
@@ -27,10 +42,27 @@ export function ExploreScreen({ navigation, route }: MainTabScreenProps<'Explore
     }
   }, [route.params?.query]);
 
-  const filteredDestinations = useMemo(() => {
+  const handleToggleNearby = async () => {
+    if (sortByNearby) {
+      setSortByNearby(false);
+      return;
+    }
+
+    if (coords) {
+      setSortByNearby(true);
+      return;
+    }
+
+    const fetched = await requestLocation();
+    if (fetched) {
+      setSortByNearby(true);
+    }
+  };
+
+  const filteredDestinations = useMemo<DestinationWithDistance[]>(() => {
     const normalizedQuery = query.trim().toLowerCase();
 
-    return DESTINATIONS.filter((destination) => {
+    const filtered = DESTINATIONS.filter((destination) => {
       const matchesCategory =
         selectedCategory === 'todos' || destination.category === selectedCategory;
 
@@ -49,11 +81,25 @@ export function ExploreScreen({ navigation, route }: MainTabScreenProps<'Explore
         destination.description.toLowerCase().includes(normalizedQuery)
       );
     });
-  }, [query, selectedCategory]);
+
+    if (coords && sortByNearby) {
+      return sortByDistance(filtered, coords);
+    }
+
+    if (coords) {
+      return filtered.map((destination) => ({
+        ...destination,
+        distanceKm: calculateDistanceKm(coords, destination.coordinates),
+      }));
+    }
+
+    return filtered;
+  }, [query, selectedCategory, coords, sortByNearby]);
 
   const handleClearFilters = () => {
     setQuery('');
     setSelectedCategory('todos');
+    setSortByNearby(false);
   };
 
   return (
@@ -70,7 +116,9 @@ export function ExploreScreen({ navigation, route }: MainTabScreenProps<'Explore
               <View style={styles.titleBlock}>
                 <Text style={styles.title}>Explorar destinos</Text>
                 <Text style={styles.subtitle}>
-                  Toque em um destino para ver detalhes ou iniciar o planejamento.
+                  {cityLabel
+                    ? `Baseado em ${cityLabel}`
+                    : 'Toque em um destino para ver detalhes ou planejar.'}
                 </Text>
               </View>
               <Pressable
@@ -94,6 +142,38 @@ export function ExploreScreen({ navigation, route }: MainTabScreenProps<'Explore
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={styles.chipsRow}
             >
+              <Pressable
+                onPress={handleToggleNearby}
+                accessibilityRole="button"
+                accessibilityState={{ selected: sortByNearby }}
+                style={({ pressed }) => [
+                  styles.nearbyChip,
+                  sortByNearby && styles.nearbyChipActive,
+                  pressed && styles.pressed,
+                ]}
+              >
+                {isLoadingLocation ? (
+                  <ActivityIndicator
+                    size="small"
+                    color={sortByNearby ? colors.white : colors.primary}
+                  />
+                ) : (
+                  <Feather
+                    name="navigation"
+                    size={14}
+                    color={sortByNearby ? colors.white : colors.primary}
+                  />
+                )}
+                <Text
+                  style={[
+                    styles.nearbyChipText,
+                    sortByNearby && styles.nearbyChipTextActive,
+                  ]}
+                >
+                  Perto de você
+                </Text>
+              </Pressable>
+
               {DESTINATION_CATEGORIES.map((category) => (
                 <Chip
                   key={category.id}
@@ -110,6 +190,7 @@ export function ExploreScreen({ navigation, route }: MainTabScreenProps<'Explore
               {filteredDestinations.length === 1
                 ? 'destino encontrado'
                 : 'destinos encontrados'}
+              {sortByNearby ? ' • Ordenado por distância (GPS)' : ''}
             </Text>
           </View>
         }
@@ -131,6 +212,14 @@ export function ExploreScreen({ navigation, route }: MainTabScreenProps<'Explore
                 navigation.navigate('DestinationDetails', { destinationId: item.id })
               }
             />
+            {typeof item.distanceKm === 'number' ? (
+              <View style={styles.distanceTag}>
+                <Feather name="navigation" size={11} color={colors.primary} />
+                <Text style={styles.distanceTagText}>
+                  {formatDistance(item.distanceKm)} de você
+                </Text>
+              </View>
+            ) : null}
           </View>
         )}
       />
@@ -183,6 +272,29 @@ const styles = StyleSheet.create({
   chipsRow: {
     gap: spacing.sm,
     paddingVertical: 2,
+    alignItems: 'center',
+  },
+  nearbyChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: spacing.md,
+    height: 36,
+    borderRadius: radii.full,
+    backgroundColor: colors.primarySoft,
+    borderWidth: 1,
+    borderColor: colors.primarySoft,
+  },
+  nearbyChipActive: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+  },
+  nearbyChipText: {
+    ...typography.caption,
+    color: colors.primary,
+  },
+  nearbyChipTextActive: {
+    color: colors.white,
   },
   resultCount: {
     ...typography.caption,
@@ -190,6 +302,24 @@ const styles = StyleSheet.create({
   },
   cardWrapper: {
     paddingHorizontal: spacing.lg,
+  },
+  distanceTag: {
+    position: 'absolute',
+    top: spacing.md,
+    left: spacing.lg + spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: 'rgba(255,255,255,0.92)',
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: 5,
+    borderRadius: radii.full,
+    ...shadows.soft,
+  },
+  distanceTagText: {
+    ...typography.caption,
+    fontSize: 11,
+    color: colors.primary,
   },
   separator: {
     height: spacing.lg,

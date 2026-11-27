@@ -4,12 +4,14 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
 import React from 'react';
 import {
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+import MapView, { Marker } from 'react-native-maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
@@ -20,15 +22,21 @@ import {
   TripInfoItem,
 } from '@/components';
 import { DESTINATION_CATEGORIES, getDestinationById } from '@/data';
+import { useLocation } from '@/hooks';
 import { AppStackScreenProps } from '@/navigation/types';
 import { colors, radii, spacing, typography } from '@/theme';
-import { formatCurrencyCompact } from '@/utils';
+import {
+  calculateDistanceKm,
+  formatCurrencyCompact,
+  formatDistance,
+} from '@/utils';
 
 export function DestinationDetailsScreen({
   navigation,
   route,
 }: AppStackScreenProps<'DestinationDetails'>) {
   const insets = useSafeAreaInsets();
+  const { coords } = useLocation(true);
   const destination = getDestinationById(route.params.destinationId);
 
   if (!destination) {
@@ -49,6 +57,10 @@ export function DestinationDetailsScreen({
   const categoryLabel =
     DESTINATION_CATEGORIES.find((cat) => cat.id === destination.category)?.label ??
     destination.category;
+
+  const distanceLabel = coords
+    ? formatDistance(calculateDistanceKm(coords, destination.coordinates))
+    : null;
 
   return (
     <View style={styles.root}>
@@ -128,8 +140,12 @@ export function DestinationDetailsScreen({
             />
             <TripInfoItem
               icon="navigation"
-              label="Coordenadas"
-              value={`${destination.coordinates.latitude.toFixed(2)}, ${destination.coordinates.longitude.toFixed(2)}`}
+              label={distanceLabel ? 'Distância (GPS)' : 'Coordenadas'}
+              value={
+                distanceLabel
+                  ? `${distanceLabel} de você`
+                  : `${destination.coordinates.latitude.toFixed(2)}, ${destination.coordinates.longitude.toFixed(2)}`
+              }
               style={styles.gridItem}
             />
           </View>
@@ -151,25 +167,51 @@ export function DestinationDetailsScreen({
             </View>
           </Card>
 
-          <Pressable
-            onPress={() =>
-              navigation.navigate('DestinationsMap', {
-                focusDestinationId: destination.id,
-              })
-            }
-            style={({ pressed }) => [styles.mapCard, pressed && styles.pressed]}
-          >
-            <View style={styles.mapIcon}>
-              <Feather name="map" size={20} color={colors.primary} />
-            </View>
-            <View style={styles.mapText}>
-              <Text style={styles.mapTitle}>Explorar no mapa interativo</Text>
-              <Text style={styles.mapSubtitle}>
-                Veja a localização exata e compare com outros destinos
-              </Text>
-            </View>
-            <Feather name="chevron-right" size={18} color={colors.textSecondary} />
-          </Pressable>
+          <Card padded={false} style={styles.miniMapCard}>
+            {Platform.OS !== 'web' ? (
+              <MapView
+                style={styles.miniMap}
+                initialRegion={{
+                  latitude: destination.coordinates.latitude,
+                  longitude: destination.coordinates.longitude,
+                  latitudeDelta: 0.45,
+                  longitudeDelta: 0.45,
+                }}
+                scrollEnabled={false}
+                zoomEnabled={false}
+                rotateEnabled={false}
+                pitchEnabled={false}
+                pointerEvents="none"
+              >
+                <Marker
+                  coordinate={destination.coordinates}
+                  pinColor={colors.primary}
+                />
+              </MapView>
+            ) : null}
+
+            <Pressable
+              onPress={() =>
+                navigation.navigate('DestinationsMap', {
+                  focusDestinationId: destination.id,
+                })
+              }
+              style={({ pressed }) => [styles.mapCardRow, pressed && styles.pressed]}
+            >
+              <View style={styles.mapIcon}>
+                <Feather name="map" size={20} color={colors.primary} />
+              </View>
+              <View style={styles.mapText}>
+                <Text style={styles.mapTitle}>Explorar no mapa interativo</Text>
+                <Text style={styles.mapSubtitle}>
+                  {distanceLabel
+                    ? `A ${distanceLabel} da sua localização atual`
+                    : 'Veja a localização exata e compare com outros destinos'}
+                </Text>
+              </View>
+              <Feather name="chevron-right" size={18} color={colors.textSecondary} />
+            </Pressable>
+          </Card>
 
           <Button
             title={`Planejar viagem para ${destination.name}`}
@@ -300,14 +342,17 @@ const styles = StyleSheet.create({
     ...typography.caption,
     color: colors.text,
   },
-  mapCard: {
+  miniMapCard: {
+    overflow: 'hidden',
+  },
+  miniMap: {
+    width: '100%',
+    height: 150,
+  },
+  mapCardRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    backgroundColor: colors.surface,
-    borderRadius: radii.xl,
-    borderWidth: 1,
-    borderColor: colors.border,
     padding: spacing.lg,
   },
   mapIcon: {

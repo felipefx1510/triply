@@ -11,6 +11,7 @@ import React, { useEffect } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { OfflineBanner } from '@/components';
 import { AuthProvider, TripsProvider } from '@/contexts';
 import { useAuth } from '@/hooks';
 import { RootNavigator } from '@/navigation';
@@ -37,10 +38,13 @@ function AppContent({ fontsLoaded }: { fontsLoaded: boolean }) {
   }
 
   return (
-    <>
+    <View style={styles.appRoot}>
       <StatusBar style="dark" />
-      <RootNavigator />
-    </>
+      <OfflineBanner />
+      <View style={styles.appRoot}>
+        <RootNavigator />
+      </View>
+    </View>
   );
 }
 
@@ -64,6 +68,9 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
+  appRoot: {
+    flex: 1,
+  },
   loadingContainer: {
     flex: 1,
     backgroundColor: colors.background,

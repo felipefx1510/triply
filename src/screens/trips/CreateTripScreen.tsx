@@ -4,7 +4,7 @@ import React, { useMemo } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ScreenContainer, TripForm } from '@/components';
-import { useTrips } from '@/hooks';
+import { useTripReminder, useTrips } from '@/hooks';
 import { AppStackScreenProps } from '@/navigation/types';
 import { TripFormValues } from '@/schemas';
 import { colors, radii, spacing, typography } from '@/theme';
@@ -15,6 +15,7 @@ export function CreateTripScreen({
   route,
 }: AppStackScreenProps<'CreateTrip'>) {
   const { createTrip } = useTrips();
+  const { scheduleForTrip } = useTripReminder();
   const initialDestinationId = route.params?.destinationId ?? '';
 
   const defaultValues = useMemo<TripFormValues>(() => {
@@ -42,6 +43,7 @@ export function CreateTripScreen({
         description: values.description,
       });
 
+      await scheduleForTrip(created).catch(() => {});
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       navigation.replace('TripDetails', { tripId: created.id });
     } catch (error) {

@@ -21,7 +21,7 @@ import {
   TripInfoItem,
 } from '@/components';
 import { getDestinationById, LOGIN_HERO_IMAGE } from '@/data';
-import { useTrips } from '@/hooks';
+import { useTripReminder, useTrips } from '@/hooks';
 import { AppStackScreenProps } from '@/navigation/types';
 import { colors, radii, spacing, typography } from '@/theme';
 import {
@@ -38,6 +38,7 @@ export function TripDetailsScreen({
 }: AppStackScreenProps<'TripDetails'>) {
   const insets = useSafeAreaInsets();
   const { getTripById, deleteTrip } = useTrips();
+  const { cancelForTrip } = useTripReminder();
   const trip = getTripById(route.params.tripId);
 
   if (!trip) {
@@ -84,6 +85,7 @@ export function TripDetailsScreen({
           text: 'Excluir',
           style: 'destructive',
           onPress: async () => {
+            await cancelForTrip(trip.notificationId).catch(() => {});
             await deleteTrip(trip.id);
             navigation.goBack();
           },

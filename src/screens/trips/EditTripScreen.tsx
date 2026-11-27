@@ -4,7 +4,7 @@ import React, { useMemo } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { EmptyState, ScreenContainer, TripForm } from '@/components';
-import { useTrips } from '@/hooks';
+import { useTripReminder, useTrips } from '@/hooks';
 import { AppStackScreenProps } from '@/navigation/types';
 import { TripFormValues } from '@/schemas';
 import { colors, radii, spacing, typography } from '@/theme';
@@ -15,6 +15,7 @@ export function EditTripScreen({
   route,
 }: AppStackScreenProps<'EditTrip'>) {
   const { getTripById, updateTrip } = useTrips();
+  const { scheduleForTrip } = useTripReminder();
   const trip = getTripById(route.params.tripId);
 
   const defaultValues = useMemo<TripFormValues | null>(() => {
@@ -49,7 +50,7 @@ export function EditTripScreen({
 
   const handleUpdate = async (values: TripFormValues) => {
     try {
-      await updateTrip(trip.id, {
+      const updated = await updateTrip(trip.id, {
         name: values.name,
         destinationId: values.destinationId,
         startDate: values.startDate,
@@ -59,6 +60,7 @@ export function EditTripScreen({
         description: values.description,
       });
 
+      await scheduleForTrip(updated).catch(() => {});
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       navigation.goBack();
     } catch (error) {
