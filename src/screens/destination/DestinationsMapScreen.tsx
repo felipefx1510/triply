@@ -4,6 +4,8 @@ import { Image } from 'expo-image';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
+  Linking,
   Platform,
   Pressable,
   StyleSheet,
@@ -34,7 +36,8 @@ export function DestinationsMapScreen({
 }: AppStackScreenProps<'DestinationsMap'>) {
   const insets = useSafeAreaInsets();
   const mapRef = useRef<MapView>(null);
-  const { coords, cityLabel, isLoading, requestLocation } = useLocation(true);
+  const { coords, cityLabel, canAskAgain, isLoading, requestLocation } =
+    useLocation(true);
 
   const focusedDestination = route.params?.focusDestinationId
     ? getDestinationById(route.params.focusDestinationId) ?? null
@@ -82,7 +85,24 @@ export function DestinationsMapScreen({
         },
         600,
       );
+      return;
     }
+
+    Alert.alert(
+      'Localização indisponível',
+      'Ative a permissão de localização para centralizar o mapa onde você está.',
+      canAskAgain
+        ? [{ text: 'OK' }]
+        : [
+            { text: 'Cancelar', style: 'cancel' },
+            {
+              text: 'Abrir configurações',
+              onPress: () => {
+                Linking.openSettings().catch(() => {});
+              },
+            },
+          ],
+    );
   };
 
   const handleSelectMarker = (destination: Destination) => {

@@ -66,6 +66,7 @@ export function TripDetailsScreen({
     (sum, day) => sum + day.activities.length,
     0,
   );
+  const totalSpent = trip.expenses.reduce((sum, item) => sum + item.amount, 0);
   const previewActivities = trip.itinerary
     .flatMap((day) =>
       day.activities.map((activity) => ({
@@ -164,6 +165,8 @@ export function TripDetailsScreen({
                   initialTab: 'ItineraryTab',
                 })
               }
+              accessibilityRole="button"
+              accessibilityLabel="Abrir roteiro da viagem"
               style={({ pressed }) => [styles.hubShortcutItem, pressed && styles.pressed]}
             >
               <Feather name="map" size={18} color={colors.primary} />
@@ -178,6 +181,8 @@ export function TripDetailsScreen({
                   initialTab: 'ExpensesTab',
                 })
               }
+              accessibilityRole="button"
+              accessibilityLabel="Abrir gastos da viagem"
               style={({ pressed }) => [styles.hubShortcutItem, pressed && styles.pressed]}
             >
               <Feather name="credit-card" size={18} color={colors.primary} />
@@ -192,6 +197,8 @@ export function TripDetailsScreen({
                   initialTab: 'ChecklistTab',
                 })
               }
+              accessibilityRole="button"
+              accessibilityLabel="Abrir checklist de bagagem"
               style={({ pressed }) => [styles.hubShortcutItem, pressed && styles.pressed]}
             >
               <Feather name="check-square" size={18} color={colors.primary} />
@@ -206,6 +213,8 @@ export function TripDetailsScreen({
                   initialTab: 'PhotosTab',
                 })
               }
+              accessibilityRole="button"
+              accessibilityLabel="Abrir diário de fotos"
               style={({ pressed }) => [styles.hubShortcutItem, pressed && styles.pressed]}
             >
               <Feather name="camera" size={18} color={colors.primary} />
@@ -238,7 +247,11 @@ export function TripDetailsScreen({
               icon="credit-card"
               label="Orçamento"
               value={formatCurrency(trip.budget)}
-              helper={`~${formatCurrencyCompact(budgetPerPersonDay)}/pessoa/dia`}
+              helper={
+                totalSpent > 0
+                  ? `Gasto: ${formatCurrencyCompact(totalSpent)}`
+                  : `~${formatCurrencyCompact(budgetPerPersonDay)}/pessoa/dia`
+              }
               style={styles.gridItem}
             />
           </View>

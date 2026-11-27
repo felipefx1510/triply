@@ -1,8 +1,17 @@
 import { Feather } from '@expo/vector-icons';
-import React, { ComponentProps, useEffect, useMemo, useState } from 'react';
+import React, {
+  ComponentProps,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
 import {
   ActivityIndicator,
+  Alert,
   FlatList,
+  Linking,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -27,14 +36,25 @@ import { calculateDistanceKm, formatDistance, sortByDistance } from '@/utils';
 type FeatherIconName = ComponentProps<typeof Feather>['name'];
 type DestinationWithDistance = Destination & { distanceKm?: number };
 
+const keyExtractor = (item: DestinationWithDistance) => item.id;
+
+function DestinationSeparator() {
+  return <View style={styles.separator} />;
+}
+
 export function ExploreScreen({ navigation, route }: MainTabScreenProps<'Explore'>) {
   const [query, setQuery] = useState(route.params?.query ?? '');
   const [selectedCategory, setSelectedCategory] =
     useState<DestinationCategoryFilter>('todos');
   const [sortByNearby, setSortByNearby] = useState(false);
 
-  const { coords, cityLabel, isLoading: isLoadingLocation, requestLocation } =
-    useLocation(true);
+  const {
+    coords,
+    cityLabel,
+    canAskAgain,
+    isLoading: isLoadingLocation,
+    requestLocation,
+  } = useLocation(true);
 
   useEffect(() => {
     if (route.params?.query !== undefined) {
@@ -42,7 +62,7 @@ export function ExploreScreen({ navigation, route }: MainTabScreenProps<'Explore
     }
   }, [route.params?.query]);
 
-  const handleToggleNearby = async () => {
+  const handleToggleNearby = useCallback(async () => {
     if (sortByNearby) {
       setSortByNearby(false);
       return;
@@ -56,8 +76,25 @@ export function ExploreScreen({ navigation, route }: MainTabScreenProps<'Explore
     const fetched = await requestLocation();
     if (fetched) {
       setSortByNearby(true);
+      return;
     }
-  };
+
+    Alert.alert(
+      'Localização indisponível',
+      'Permita o acesso ao GPS para ordenar os destinos por proximidade.',
+      canAskAgain
+        ? [{ text: 'OK' }]
+        : [
+            { text: 'Cancelar', style: 'cancel' },
+            {
+              text: 'Abrir configurações',
+              onPress: () => {
+                Linking.openSettings().catch(() => {});
+              },
+            },
+          ],
+    );
+  }, [canAskAgain, coords, requestLocation, sortByNearby]);
 
   const filteredDestinations = useMemo<DestinationWithDistance[]>(() => {
     const normalizedQuery = query.trim().toLowerCase();
@@ -96,20 +133,55 @@ export function ExploreScreen({ navigation, route }: MainTabScreenProps<'Explore
     return filtered;
   }, [query, selectedCategory, coords, sortByNearby]);
 
-  const handleClearFilters = () => {
+  const handleClearFilters = useCallback(() => {
     setQuery('');
     setSelectedCategory('todos');
     setSortByNearby(false);
-  };
+  }, []);
+
+  const handleOpenDestination = useCallback(
+    (destinationId: string) => {
+      navigation.navigate('DestinationDetails', { destinationId });
+    },
+    [navigation],
+  );
+
+  const renderItem = useCallback(
+    ({ item }: { item: DestinationWithDistance }) => (
+      <View style={styles.cardWrapper}>
+        <DestinationCard
+          destination={item}
+          variant="full"
+          onPress={() => handleOpenDestination(item.id)}
+        />
+        {typeof item.distanceKm === 'number' ? (
+          <View style={styles.distanceTag}>
+            <Feather name="navigation" size={11} color={colors.primary} />
+            <Text style={styles.distanceTagText}>
+              {formatDistance(item.distanceKm)} de você
+            </Text>
+          </View>
+        ) : null}
+      </View>
+    ),
+    [handleOpenDestination],
+  );
 
   return (
     <ScreenContainer>
       <FlatList
         data={filteredDestinations}
-        keyExtractor={(item) => item.id}
+        keyExtractor={keyExtractor}
+        renderItem={renderItem}
+        initialNumToRender={6}
+        maxToRenderPerBatch={6}
+        windowSize={7}
+        removeClippedSubviews={Platform.OS === 'android'}
+        refreshing={isLoadingLocation}
+        onRefresh={requestLocation}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.listContent}
-        ItemSeparatorComponent={() => <View style={styles.separator} />}
+        ItemSeparatorComponent={DestinationSeparator}
         ListHeaderComponent={
           <View style={styles.headerBlock}>
             <View style={styles.titleRow}>
@@ -203,25 +275,6 @@ export function ExploreScreen({ navigation, route }: MainTabScreenProps<'Explore
             onActionPress={handleClearFilters}
           />
         }
-        renderItem={({ item }) => (
-          <View style={styles.cardWrapper}>
-            <DestinationCard
-              destination={item}
-              variant="full"
-              onPress={() =>
-                navigation.navigate('DestinationDetails', { destinationId: item.id })
-              }
-            />
-            {typeof item.distanceKm === 'number' ? (
-              <View style={styles.distanceTag}>
-                <Feather name="navigation" size={11} color={colors.primary} />
-                <Text style={styles.distanceTagText}>
-                  {formatDistance(item.distanceKm)} de você
-                </Text>
-              </View>
-            ) : null}
-          </View>
-        )}
       />
     </ScreenContainer>
   );

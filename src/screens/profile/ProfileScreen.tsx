@@ -67,11 +67,21 @@ export function ProfileScreen({ navigation }: MainTabScreenProps<'Profile'>) {
       <Text style={styles.screenTitle}>Perfil</Text>
 
       <Card style={styles.profileCard}>
-        <Avatar
-          name={user?.name ?? 'Viajante'}
-          imageUrl={user?.avatarUrl}
-          size={78}
-        />
+        <Pressable
+          onPress={() => navigation.navigate('EditProfile')}
+          accessibilityRole="button"
+          accessibilityLabel="Editar foto e dados do perfil"
+          style={({ pressed }) => [styles.avatarWrapper, pressed && styles.pressed]}
+        >
+          <Avatar
+            name={user?.name ?? 'Viajante'}
+            imageUrl={user?.avatarUrl}
+            size={82}
+          />
+          <View style={styles.avatarEditBadge}>
+            <Feather name="camera" size={13} color={colors.white} />
+          </View>
+        </Pressable>
         <Text style={styles.userName}>{user?.name ?? 'Viajante Triply'}</Text>
         <Text style={styles.userEmail}>{user?.email}</Text>
 
@@ -161,6 +171,22 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: spacing.xl,
     gap: spacing.xs + 2,
+  },
+  avatarWrapper: {
+    position: 'relative',
+  },
+  avatarEditBadge: {
+    position: 'absolute',
+    right: 0,
+    bottom: 0,
+    width: 28,
+    height: 28,
+    borderRadius: radii.full,
+    backgroundColor: colors.primary,
+    borderWidth: 2,
+    borderColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   userName: {
     ...typography.h1,
