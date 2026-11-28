@@ -42,6 +42,7 @@ export function ScreenContainer({
       ]}
     >
       {children}
+      {Platform.OS === 'web' ? <View style={styles.webBottomSpacer} /> : null}
     </ScrollView>
   ) : (
     <View style={[styles.flex, padded && styles.padded, contentContainerStyle]}>
@@ -78,5 +79,8 @@ const styles = StyleSheet.create({
   },
   padded: {
     paddingHorizontal: spacing.lg,
+  },
+  webBottomSpacer: {
+    height: 84,
   },
 });

@@ -78,7 +78,12 @@ export function LoginScreen({ navigation }: AuthStackScreenProps<'Login'>) {
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={[
             styles.scrollContent,
-            { paddingBottom: Math.max(insets.bottom, spacing.xl) },
+            {
+              paddingBottom:
+                Platform.OS === 'web'
+                  ? 96
+                  : Math.max(insets.bottom, spacing.xl),
+            },
           ]}
         >
           <View style={[styles.hero, { paddingTop: insets.top + spacing.xl }]}>
